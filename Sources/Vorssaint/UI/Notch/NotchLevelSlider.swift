@@ -31,6 +31,10 @@ struct NotchLevelSlider: NSViewRepresentable {
     var knob = false
     /// The knob is Liquid Glass, as the personal island's controls are.
     var glassKnob = false
+    /// The knob shows only while the pointer is over the bar or holds it, so
+    /// the playback position reads as a plain bar at rest. Its room at the
+    /// ends is kept either way, and the bar never changes length under it.
+    var knobOnHover = false
     /// Drawn past the marker instead of the tint, for a level that boosts.
     var boostTint: Color?
     var onEditingChanged: ((Bool) -> Void)?
@@ -81,6 +85,7 @@ struct NotchLevelSlider: NSViewRepresentable {
         (slider.cell as? NotchLevelCell)?.boostFill = boostTint.map(NSColor.init)
         (slider.cell as? NotchLevelCell)?.showsKnob = knob
         (slider as? NotchLevelControl)?.usesGlassKnob = knob && glassKnob
+        (slider as? NotchLevelControl)?.knobOnHover = knob && knobOnHover
         (slider.cell as? NotchLevelCell)?.marker = marker
         (slider.cell as? NotchLevelCell)?.trackThickness = trackThickness
         let bounded = value.isFinite ? min(upper, max(lower, value)) : lower
@@ -163,17 +168,56 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
     }
     private var glassKnob: NSView?
     private var glassKnobHeld = false
+    private var glassKnobAlpha: CGFloat = 0
+    /// The knob waits for the pointer; see NotchLevelSlider.knobOnHover.
+    var knobOnHover = false { didSet { if knobOnHover != oldValue { needsDisplay = true } } }
+    /// The pointer is over the bar.
+    private(set) var hovering = false {
+        didSet { if hovering != oldValue, knobOnHover { needsDisplay = true } }
+    }
+    private var hoverArea: NSTrackingArea?
+
+    /// The island's panel is never the key window, so the area answers
+    /// whichever app is active.
+    private func installHoverArea() {
+        guard hoverArea == nil else { return }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        installHoverArea()
+    }
+
+    // The area is this control's own, so its events stop here.
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+
+    /// Where the pointer is once a drag lets go: it may have left the bar
+    /// while AppKit tracked it.
+    private func refreshHover() {
+        guard let window else { hovering = false; return }
+        hovering = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
 
     /// Puts the glass knob where the cell would have drawn the dot. It grows
-    /// into a lens while held, as the system's sliders do.
-    func placeGlassKnob(center: NSPoint, diameter: CGFloat, held: Bool, enabled: Bool) {
+    /// into a lens while held, as the system's sliders do, and fades in and
+    /// out where it waits for the pointer.
+    func placeGlassKnob(center: NSPoint, diameter: CGFloat, held: Bool, shown: Bool = true, enabled: Bool) {
 #if compiler(>=6.2)
         guard #available(macOS 26, *) else { return }
+        let alpha: CGFloat = shown ? (enabled ? 1 : 0.45) : 0
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let view: NSGlassEffectView
         if let existing = glassKnob as? NSGlassEffectView {
             view = existing
         } else {
             view = NSGlassEffectView()
+            view.alphaValue = alpha
+            glassKnobAlpha = alpha
             addSubview(view)
             glassKnob = view
         }
@@ -181,8 +225,18 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
         let width = height * (held ? 1.5 : 1.6)
         let frame = NSRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
         view.tintColor = NSColor.white.withAlphaComponent(held ? 0.06 : 0.7)
-        view.alphaValue = enabled ? 1 : 0.45
-        if held != glassKnobHeld, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if alpha != glassKnobAlpha {
+            glassKnobAlpha = alpha
+            if reduceMotion {
+                view.alphaValue = alpha
+            } else {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.15
+                    view.animator().alphaValue = alpha
+                }
+            }
+        }
+        if held != glassKnobHeld, !reduceMotion {
             glassKnobHeld = held
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.2
@@ -217,12 +271,18 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window == nil { cancelScroll() }
+        if window == nil {
+            cancelScroll()
+            hovering = false
+        } else {
+            installHoverArea()
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
         cancelScroll()
         super.mouseDown(with: event)
+        if knobOnHover { refreshHover() }
     }
 
     override func scrollWheel(with event: NSEvent) {
@@ -279,6 +339,14 @@ private final class NotchLevelCell: NSSliderCell {
     var drawnValue: Double?
     private(set) var isTracking = false
     private var isFader: Bool { isVertical }
+
+    /// Whether the knob is drawn now: always, or where it waits for the
+    /// pointer, while the pointer is over the bar or holds it.
+    var knobShown: Bool {
+        guard showsKnob else { return false }
+        guard let control = controlView as? NotchLevelControl, control.knobOnHover else { return true }
+        return control.hovering || isTracking
+    }
 
     static let knobDiameter: CGFloat = 13
 
@@ -370,8 +438,8 @@ private final class NotchLevelCell: NSSliderCell {
             if let control = controlView as? NotchLevelControl, control.usesGlassKnob {
                 let diameter = knobDiameter(in: control.bounds)
                 control.placeGlassKnob(center: knobCenter(on: track, fraction: fraction, flipped: flipped),
-                                       diameter: diameter, held: isTracking, enabled: isEnabled)
-            } else {
+                                       diameter: diameter, held: isTracking, shown: knobShown, enabled: isEnabled)
+            } else if knobShown {
                 drawRoundKnob(on: track, fraction: fraction, flipped: flipped)
             }
         }

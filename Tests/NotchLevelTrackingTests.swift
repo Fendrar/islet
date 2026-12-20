@@ -61,11 +61,39 @@ enum NotchLevelTrackingTests {
     static func run(_ suite: TestSuite) {
         MainActor.assumeIsolated {
             _ = NSApplication.shared
+            hoverKnob(suite)
             check(suite, vertical: false, maximum: 1, thickness: 8, size: NSSize(width: 202, height: 24))
             check(suite, vertical: false, maximum: 300, thickness: nil, size: NSSize(width: 302, height: 10))
             check(suite, vertical: true, maximum: 1, thickness: 28, size: NSSize(width: 40, height: 182))
             check(suite, vertical: true, maximum: 2, thickness: 28, size: NSSize(width: 40, height: 182))
         }
+    }
+
+    /// The playback position's knob waits for the pointer and stays while
+    /// the bar is held; a level's knob always shows. The bar keeps its
+    /// length whether the knob shows or not.
+    @MainActor private static func hoverKnob(_ suite: TestSuite) {
+        let slider = NotchLevelControl(frame: NSRect(x: 0, y: 0, width: 200, height: 20))
+        let cell = NotchLevelCell()
+        slider.cell = cell
+        cell.showsKnob = true
+        slider.knobOnHover = true
+        let bar = cell.barRect(flipped: slider.isFlipped)
+        func event(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.enterExitEvent(with: type, location: NSPoint(x: 100, y: 10), modifierFlags: [], timestamp: 0,
+                                   windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+        }
+        suite.expect(!cell.knobShown, "the playback position's knob is hidden at rest")
+        slider.mouseEntered(with: event(.mouseEntered))
+        suite.expect(cell.knobShown && cell.barRect(flipped: slider.isFlipped) == bar,
+                     "the knob shows under the pointer and the bar keeps its length")
+        let held = cell.startTracking(at: NSPoint(x: 100, y: 10), in: slider)
+        slider.mouseExited(with: event(.mouseExited))
+        suite.expect(!held || cell.knobShown, "a held knob stays when the pointer leaves the bar")
+        cell.stopTracking(last: NSPoint(x: 100, y: 10), current: NSPoint(x: 100, y: 10), in: slider, mouseIsUp: true)
+        suite.expect(!cell.knobShown, "the knob leaves with the pointer once the bar is let go")
+        slider.knobOnHover = false
+        suite.expect(cell.knobShown, "a level's knob always shows")
     }
 
     @MainActor private static func check(_ suite: TestSuite, vertical: Bool, maximum: Double,

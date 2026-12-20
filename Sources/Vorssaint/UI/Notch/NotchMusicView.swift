@@ -752,6 +752,15 @@ struct NotchMusicTimeline: View {
     @State private var scrubTrack: RadialNowPlayingSnapshot?
     @State private var scrubContext: NotchPlaybackContext?
     @State private var pendingSeek: UUID?
+    @Environment(\.notchGlassSurface) private var glassSurface
+
+    /// The personal island's bar shows a knob under the pointer, in Liquid
+    /// Glass where the island is glass. The control reaches past the bar's
+    /// line above and below so the knob, and the lens it grows into while
+    /// held, fit inside it; the bar keeps the thickness it draws at 10 points.
+    private static var hoverKnob: Bool { NotchHomeSupport.isEnabled }
+    private static let knobRoom: CGFloat = 5
+    private static let barThickness: CGFloat = 7.8
 
     var body: some View {
         if playback.duration > 0 {
@@ -818,8 +827,12 @@ struct NotchMusicTimeline: View {
                 label: FeatureStrings.notch(l10n.language).playbackPosition,
                 range: 0...playback.duration,
                 tint: tint,
+                trackThickness: Self.hoverKnob ? Self.barThickness : nil,
                 valueLabel: timestamp(position),
                 scrollable: false,
+                knob: Self.hoverKnob,
+                glassKnob: NotchGlassControls.shown(on: glassSurface),
+                knobOnHover: true,
                 onEditingChanged: { editing in
                     if editing {
                         pendingSeek = nil
@@ -828,7 +841,8 @@ struct NotchMusicTimeline: View {
                         pendingSeek = UUID()
                     }
                 })
-                .frame(height: 10)
+                .frame(height: Self.hoverKnob ? 10 + 2 * Self.knobRoom : 10)
+                .padding(.vertical, Self.hoverKnob ? -Self.knobRoom : 0)
                 .disabled(service.commandPending)
         } else {
             NotchMeter(value: position / playback.duration, height: 6, tint: tint)
