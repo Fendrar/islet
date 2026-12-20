@@ -161,6 +161,14 @@ struct MetricDetailView: View {
     private let processLimit = 15
 
     var body: some View {
+        if kind == .battery, BatteryDetailView.isShown {
+            BatteryDetailView()
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
             summaryCard
             detailCard

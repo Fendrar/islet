@@ -21,6 +21,9 @@ struct NotchCalendarView: View {
     /// A month grid needs six rows beside an agenda; anything shorter shows
     /// the week as a strip above a vertical agenda.
     private var showsMonth: Bool { size.height >= 300 && size.width >= 420 }
+    /// Personal build: short rows, and the month named on the page, where
+    /// the camera's sides of the row have no room left for it.
+    private var compact: Bool { NotchHomeSupport.isEnabled }
 
     var body: some View {
         Group {
@@ -29,9 +32,12 @@ struct NotchCalendarView: View {
                     Group {
                         if showsMonth {
                             HStack(alignment: .top, spacing: 16) {
-                                ScrollView { monthView(now: context.date) }
-                                    .scrollIndicators(.automatic)
-                                    .frame(width: 196)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    if compact { pageMonthTitle(closes: false) }
+                                    ScrollView { monthView(now: context.date) }
+                                        .scrollIndicators(.automatic)
+                                }
+                                .frame(width: 196)
                                 Rectangle().fill(.white.opacity(0.12)).frame(width: 1)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 12) {
@@ -55,7 +61,7 @@ struct NotchCalendarView: View {
                 }
                 // The month's name and the way through it head the page from
                 // the island's top row, the same in all three layouts.
-                .notchBand { monthTitle } trailing: { navigation }
+                .notchBand { if !compact { monthTitle } } trailing: { navigation }
             } else if permissions.calendarAccess == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -96,18 +102,57 @@ struct NotchCalendarView: View {
 
     private func weekStrip(now: Date) -> some View {
         NotchCalendarWeekStrip(focus: focus, selectedDay: selectedDay, now: now,
-                               events: calendar.events, text: text, select: select) {
+                               events: calendar.events, text: text, select: select, week: {
             selectedDay = nil
             focus = now
-        }
+        }, openMonth: compact ? { showingMonth = true } : nil, monthHint: text.month)
     }
 
     /// Picking a day lands back on the strip with that day.
-    private func monthGrid(now: Date) -> some View {
-        NotchCalendarMonthGrid(month: focus, selectedDay: selectedDay, now: now, height: size.height,
-                               events: calendar.events, text: text) { date in
-            select(date)
-            showingMonth = false
+    @ViewBuilder private func monthGrid(now: Date) -> some View {
+        let grid = { (height: CGFloat) in
+            NotchCalendarMonthGrid(month: focus, selectedDay: selectedDay, now: now, height: height,
+                                   events: calendar.events, text: text) { date in
+                select(date)
+                showingMonth = false
+            }
+        }
+        if compact {
+            VStack(alignment: .leading, spacing: 4) {
+                pageMonthTitle(closes: true)
+                grid(size.height - Self.pageTitleHeight - 4)
+            }
+        } else {
+            grid(size.height)
+        }
+    }
+
+    private static let pageTitleHeight: CGFloat = 20
+
+    /// The month's name heading the page; over the grid that replaced the
+    /// week strip it leads back to the strip.
+    @ViewBuilder private func pageMonthTitle(closes: Bool) -> some View {
+        let title = HStack(spacing: 5) {
+            Text(NotchCalendarCompact.monthTitle(focus, locale: l10n.language.formattingLocale()))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+            if closes {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .lineLimit(1)
+        .frame(height: Self.pageTitleHeight)
+        if closes {
+            Button { showingMonth = false } label: {
+                title.padding(.horizontal, 6).contentShape(Rectangle())
+            }
+            .buttonStyle(NotchButtonStyle(cornerRadius: 7, lifts: false))
+            .padding(.leading, -6)
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            title.accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -262,16 +307,23 @@ struct NotchCalendarView: View {
         } else if groups.isEmpty {
             emptyAgenda.frame(maxWidth: .infinity, minHeight: 72)
         } else {
-            LazyVStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: compact ? 10 : 14) {
                 ForEach(groups, id: \.day) { group in
-                    VStack(alignment: .leading, spacing: 7) {
-                        if selectedDay == nil { dayLabel(group.day, now: now) }
+                    VStack(alignment: .leading, spacing: compact ? 4 : 7) {
+                        // Beside the month grid the header already names a chosen day.
+                        if compact, selectedDay == nil || !showsMonth {
+                            NotchCalendarCompactDayLabel(day: group.day)
+                        } else if !compact, selectedDay == nil {
+                            dayLabel(group.day, now: now)
+                        }
                         ForEach(group.events) { event in
                             NotchCalendarEventRow(event: event, day: group.day, now: now,
                                                   isNext: event.id == next?.id, text: text,
                                                   countdown: countdownChoice(event, now: now),
                                                   choose: { calendar.setCountdown($0, for: event) },
-                                                  join: event.meetingURL == nil ? nil : { joinMeeting(event) }) {
+                                                  join: event.meetingURL == nil ? nil : { joinMeeting(event) },
+                                                  compactCard: compact ? compactCard(event, day: group.day, now: now,
+                                                                                     isNext: event.id == next?.id) : nil) {
                                 openCalendar(showing: event)
                             }
                             .id(event.id)
@@ -281,6 +333,12 @@ struct NotchCalendarView: View {
             }
             .padding(.bottom, 2)
         }
+    }
+
+    private func compactCard(_ event: NotchCalendarEvent, day: Date, now: Date, isNext: Bool) -> AnyView {
+        AnyView(NotchCalendarCompactRow(event: event, day: day, now: now, isNext: isNext, text: text,
+                                        countdown: countdownChoice(event, now: now),
+                                        joins: event.meetingURL != nil))
     }
 
     /// Whether a timed event yet to start counts down on its own, or nil when
@@ -390,6 +448,8 @@ private struct NotchCalendarEventRow: View {
     let choose: (Bool) -> Void
     /// Opens a Teams, Zoom or Google Meet link from the event's menu.
     var join: (() -> Void)? = nil
+    /// Personal build: a short row in place of the card.
+    var compactCard: AnyView? = nil
     let open: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -397,7 +457,9 @@ private struct NotchCalendarEventRow: View {
     private var ended: Bool { event.end <= now }
 
     var body: some View {
-        Button(action: open) { card }
+        Button(action: open) {
+            if let compactCard { compactCard } else { card }
+        }
             .buttonStyle(NotchButtonStyle(cornerRadius: 11, lifts: false))
             .help(text.openCalendar)
             .accessibilityHint(text.openCalendar)

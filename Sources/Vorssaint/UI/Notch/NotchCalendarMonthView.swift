@@ -96,11 +96,19 @@ struct NotchCalendarWeekStrip: View {
     let text: NotchCalendarStrings
     let select: (Date) -> Void
     let week: () -> Void
+    /// Personal build: the month and year lead the strip and open the month
+    /// grid, and the first of a month names it in place of its weekday.
+    var openMonth: (() -> Void)? = nil
+    var monthHint = ""
     @Environment(\.locale) private var locale
     private let accent = Color(red: 1, green: 0.36, blue: 0.39)
 
     var body: some View {
         HStack(spacing: 4) {
+            if let openMonth {
+                NotchCalendarStripMonth(focus: focus, title: monthHint, action: openMonth)
+                    .padding(.trailing, 2)
+            }
             ForEach(NotchCalendarSupport.weekDays(containing: focus), id: \.self) { date in
                 dayButton(date)
             }
@@ -126,11 +134,22 @@ struct NotchCalendarWeekStrip: View {
             if result.count < 3 && !result.contains(event.color) { result.append(event.color) }
         }
         // A second tap on the selected day returns to the coming week.
+        let namesMonth = openMonth != nil && calendar.component(.day, from: date) == 1
         return Button { selected ? week() : select(date) } label: {
             VStack(spacing: 2) {
-                Text(weekdaySymbols[calendar.component(.weekday, from: date) - 1])
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
+                Group {
+                    if namesMonth {
+                        Text(date.formatted(.dateTime.month(.abbreviated).locale(locale))
+                                .trimmingCharacters(in: CharacterSet(charactersIn: ".")).uppercased(with: locale))
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(accent)
+                    } else {
+                        Text(weekdaySymbols[calendar.component(.weekday, from: date) - 1])
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                }
+                .lineLimit(1)
                 Text(calendar.component(.day, from: date), format: .number)
                     .font(.system(size: 12, weight: isToday || selected ? .bold : .medium))
                     .foregroundStyle(selected && !isToday ? .black : .white)
