@@ -162,13 +162,21 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
     var usesGlassKnob = false {
         didSet {
             guard usesGlassKnob != oldValue else { return }
-            if !usesGlassKnob { glassKnob?.removeFromSuperview(); glassKnob = nil }
+            if !usesGlassKnob {
+                glassKnob?.removeFromSuperview()
+                glassKnobFace?.removeFromSuperview()
+                glassKnob = nil
+                glassKnobFace = nil
+            }
             needsDisplay = true
         }
     }
     private var glassKnob: NSView?
+    /// The knob's solid white face at rest, over the glass.
+    private var glassKnobFace: NSView?
     private var glassKnobHeld = false
     private var glassKnobAlpha: CGFloat = 0
+    private var glassKnobFaceAlpha: CGFloat = 0
     /// The knob waits for the pointer; see NotchLevelSlider.knobOnHover.
     var knobOnHover = false { didSet { if knobOnHover != oldValue { needsDisplay = true } } }
     /// The pointer is over the bar.
@@ -203,36 +211,63 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
         hovering = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
-    /// Puts the glass knob where the cell would have drawn the dot. It grows
-    /// into a lens while held, as the system's sliders do, and fades in and
-    /// out where it waits for the pointer.
+    /// Puts the glass knob where the cell would have drawn the dot. At rest
+    /// it is solid white, as the system's sliders are, with nothing showing
+    /// through it; held, the white gives way to the glass lens it grows into.
+    /// Where it waits for the pointer it fades in and out.
     func placeGlassKnob(center: NSPoint, diameter: CGFloat, held: Bool, shown: Bool = true, enabled: Bool) {
 #if compiler(>=6.2)
         guard #available(macOS 26, *) else { return }
         let alpha: CGFloat = shown ? (enabled ? 1 : 0.45) : 0
+        let faceAlpha: CGFloat = held ? 0 : alpha
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let view: NSGlassEffectView
-        if let existing = glassKnob as? NSGlassEffectView {
+        let face: NSView
+        if let existing = glassKnob as? NSGlassEffectView, let existingFace = glassKnobFace {
             view = existing
+            face = existingFace
         } else {
+            glassKnob?.removeFromSuperview()
+            glassKnobFace?.removeFromSuperview()
             view = NSGlassEffectView()
             view.alphaValue = alpha
+            face = NSView()
+            face.wantsLayer = true
+            face.layer?.backgroundColor = NSColor.white.cgColor
+            face.layer?.shadowColor = NSColor.black.cgColor
+            face.layer?.shadowOpacity = 0.3
+            face.layer?.shadowRadius = 1.5
+            face.layer?.shadowOffset = .zero
+            face.alphaValue = faceAlpha
             glassKnobAlpha = alpha
+            glassKnobFaceAlpha = faceAlpha
             addSubview(view)
+            addSubview(face)
             glassKnob = view
+            glassKnobFace = face
         }
-        let height = diameter * (held ? 1.45 : 1.05)
-        let width = height * (held ? 1.5 : 1.6)
+        // The face keeps the resting size and fades where it is while the
+        // lens grows around it.
+        let restHeight = diameter * 1.05
+        let restWidth = restHeight * 1.6
+        face.frame = NSRect(x: center.x - restWidth / 2, y: center.y - restHeight / 2,
+                            width: restWidth, height: restHeight)
+        face.layer?.cornerRadius = restHeight / 2
+        let height = held ? diameter * 1.45 : restHeight
+        let width = held ? height * 1.5 : restWidth
         let frame = NSRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
         view.tintColor = NSColor.white.withAlphaComponent(held ? 0.06 : 0.7)
-        if alpha != glassKnobAlpha {
+        if alpha != glassKnobAlpha || faceAlpha != glassKnobFaceAlpha {
             glassKnobAlpha = alpha
+            glassKnobFaceAlpha = faceAlpha
             if reduceMotion {
                 view.alphaValue = alpha
+                face.alphaValue = faceAlpha
             } else {
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.15
                     view.animator().alphaValue = alpha
+                    face.animator().alphaValue = faceAlpha
                 }
             }
         }
