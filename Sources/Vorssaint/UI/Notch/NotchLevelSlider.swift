@@ -288,6 +288,7 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
     }
     var acceptsSliderScroll: Bool { scrollable && isEnabled }
     var trackingChanged: ((Bool) -> Void)?
+    private(set) var trackingMouse = false
     private var scroll = SliderScroll()
     private var scrolling = false
     private var pendingScrollEvents: [NSEvent] = []
@@ -316,6 +317,15 @@ private final class NotchLevelControl: NSSlider, SliderScrollTarget {
 
     override func mouseDown(with event: NSEvent) {
         cancelScroll()
+        guard isEnabled else { return }
+        // AppKit can send its final action after the cell stops tracking.
+        // Keep that action inside the same edit as the rest of this click.
+        trackingMouse = true
+        trackingChanged?(true)
+        defer {
+            trackingMouse = false
+            trackingChanged?(false)
+        }
         super.mouseDown(with: event)
         if knobOnHover { refreshHover() }
     }
@@ -414,7 +424,9 @@ private final class NotchLevelCell: NSSliderCell {
         if started {
             isTracking = true
             if showsKnob { controlView.needsDisplay = true }
-            trackingChanged?(true)
+            if (controlView as? NotchLevelControl)?.trackingMouse != true {
+                trackingChanged?(true)
+            }
         }
         return started
     }
@@ -424,7 +436,9 @@ private final class NotchLevelCell: NSSliderCell {
         super.stopTracking(last: lastPoint, current: stopPoint, in: controlView, mouseIsUp: flag)
         isTracking = false
         if showsKnob { controlView.needsDisplay = true }
-        trackingChanged?(false)
+        if (controlView as? NotchLevelControl)?.trackingMouse != true {
+            trackingChanged?(false)
+        }
     }
 
     override func drawBar(inside rect: NSRect, flipped: Bool) {

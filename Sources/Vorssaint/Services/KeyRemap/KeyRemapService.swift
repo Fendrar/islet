@@ -188,7 +188,9 @@ final class KeyRemapService {
         let keyDown = CGEventMask(1 << CGEventType.keyDown.rawValue)
         let keyUp = CGEventMask(1 << CGEventType.keyUp.rawValue)
         let systemDefined = CGEventMask(1 << UInt64(CleaningSystemKeyEvent.systemDefinedEventTypeRawValue))
-        guard let created = CGEvent.tapCreate(
+        // Served off the main thread (MainHandledTap), so a busy main thread
+        // never holds every key on the Mac behind this tap.
+        guard let created = MainHandledTap.create(
             tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
             eventsOfInterest: keyDown | keyUp | systemDefined,
             callback: { _, type, event, context in
@@ -199,16 +201,13 @@ final class KeyRemapService {
             userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return }
         tap = created
         tapSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), tapSource, .commonModes)
+        MainHandledTap.serve(tapSource)
         CGEvent.tapEnable(tap: created, enable: true)
     }
 
     private func stopTap() {
-        if let tap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-            CFMachPortInvalidate(tap)
-        }
-        if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        MainHandledTap.retire(tap, source: tapSource)
         tap = nil
         tapSource = nil
         takenFunctionKeys.removeAll()
@@ -216,6 +215,9 @@ final class KeyRemapService {
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // A key released while the tap was off, or while the main thread
+            // was too busy to take it, already went to the app.
+            takenFunctionKeys.removeAll()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
         }

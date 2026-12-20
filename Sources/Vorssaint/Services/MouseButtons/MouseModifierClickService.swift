@@ -47,7 +47,9 @@ final class MouseModifierClickService {
         let types: [CGEventType] = [.rightMouseDown, .rightMouseUp, .rightMouseDragged,
                                     .otherMouseDown, .otherMouseUp, .otherMouseDragged]
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
-        guard let tap = CGEvent.tapCreate(
+        // Served off the main thread (MainHandledTap), so a busy main thread
+        // never holds every click on the Mac behind this tap.
+        guard let tap = MainHandledTap.create(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
@@ -62,18 +64,13 @@ final class MouseModifierClickService {
         self.tap = tap
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         runLoopSource = source
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        MainHandledTap.serve(source)
         CGEvent.tapEnable(tap: tap, enable: true)
     }
 
     private func stop() {
-        if let tap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-            CFMachPortInvalidate(tap)
-        }
-        if let runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-        }
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        MainHandledTap.retire(tap, source: runLoopSource)
         tap = nil
         runLoopSource = nil
         consumedButtons.removeAll()

@@ -37,10 +37,12 @@ struct ClipboardHistoryImageEditorTests {
         static let shared = ScreenshotService()
         var capture: ScreenshotSelectionController.Capture?
         var openedOnMain = false
+        var editedFile: URL?
         func openEditor(with capture: ScreenshotSelectionController.Capture) {
             self.capture = capture
             openedOnMain = Thread.isMainThread
         }
+        func editImage(at url: URL) { editedFile = url }
     }
     private static func pump(until done: () -> Bool) {
         let deadline = Date(timeIntervalSinceNow: 2)
@@ -65,6 +67,19 @@ struct ClipboardHistoryImageEditorTests {
             let entry = ClipboardHistoryEntry(text: "", copiedAt: .distantPast, kind: .image,
                                                imageFile: "older.png", imageWidth: 960, imageHeight: 640)
             ClipboardImageStore.directory = directory
+            ScreenshotService.shared.capture = nil
+            NSSound.failures = 0
+            let host = Host()
+            let changeCount = NSPasteboard.general.changeCount
+            host.editImage(entry)
+            pump { ScreenshotService.shared.capture != nil }
+            let capture = ScreenshotService.shared.capture
+            suite.expect(capture?.image.width == 960 && capture?.image.height == 640,
+                         "history handoff opens the original image in the screenshot editor")
+            suite.expect(capture?.scale == 1 && capture?.anchorRect == .zero,
+                         "stored image uses the shared editor conversion and no screen anchor")
+            suite.expect(host.hidden && ScreenshotService.shared.openedOnMain,
+                         "history dismisses and presents the editor on the main thread")
             let source = directory.appendingPathComponent("older.png")
             let copied = ClipboardPreviewSupport.temporaryCopy(of: source, created: entry.copiedAt)
             suite.expect(copied != nil && copied != source
@@ -97,7 +112,15 @@ struct ClipboardHistoryImageEditorTests {
             let bytes = pixel.data!.assumingMemoryBound(to: UInt8.self)
             suite.expect(bytes[0] == 255 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 255,
                          "the editor receives the selected historical image pixels")
+            suite.expect(NSPasteboard.general.changeCount == changeCount,
+                         "loading a historical image does not replace the current clipboard")
             try FileManager.default.removeItem(at: directory.appendingPathComponent("older.png"))
+            ScreenshotService.shared.capture = nil
+            host.hidden = false
+            host.editImage(entry)
+            pump { NSSound.failures > 0 }
+            suite.expect(NSSound.failures == 1 && ScreenshotService.shared.capture == nil && !host.hidden,
+                         "a missing image reports failure without dismissing history or opening an editor")
             suite.expect(ClipboardHistoryImageSupport.editorImage(for: entry, directory: directory) == nil,
                          "a removed historical image cannot fall back to the current clipboard")
             try Data("not an image".utf8).write(to: directory.appendingPathComponent("older.png"))
@@ -109,6 +132,28 @@ struct ClipboardHistoryImageEditorTests {
                                 ClipboardHistoryEntry(text: "", kind: .image, imageFile: "../older.png")] {
                 suite.expect(ClipboardHistoryImageSupport.editorImage(for: unsupported, directory: directory) == nil,
                              "only a named image inside the history store can be edited")
+            }
+            let copiedFile = ClipboardHistoryEntry(text: "", kind: .files, filePaths: ["/Users/me/Desktop/shot.JPE"])
+            ScreenshotService.shared.capture = nil
+            ScreenshotService.shared.editedFile = nil
+            host.hidden = false
+            host.editImage(copiedFile)
+            suite.expect(ScreenshotService.shared.editedFile?.path == "/Users/me/Desktop/shot.JPE" && host.hidden
+                            && ScreenshotService.shared.capture == nil,
+                         "an image file copied in Finder opens through the editor's file import")
+            suite.expect(ClipboardHistoryImageSupport.canEdit(entry) && ClipboardHistoryImageSupport.canEdit(copiedFile),
+                         "a copied image and a copied image file both offer Edit")
+            for name in ["shot.png", "scan.jp2"] {
+                let file = ClipboardHistoryEntry(text: "", kind: .files, filePaths: ["/tmp/" + name])
+                suite.expect(ClipboardHistoryImageSupport.canEdit(file), "history offers Edit for \(name)")
+            }
+            for other in [ClipboardHistoryEntry(text: "plain text"),
+                          ClipboardHistoryEntry(text: "", kind: .files, filePaths: []),
+                          ClipboardHistoryEntry(text: "", kind: .files, filePaths: ["/Users/me/notes.txt"]),
+                          ClipboardHistoryEntry(text: "", kind: .files, filePaths: ["/Users/me/clip.mov"]),
+                          ClipboardHistoryEntry(text: "", kind: .files, filePaths: ["/Users/me/a.png", "/Users/me/b.png"])] {
+                suite.expect(!ClipboardHistoryImageSupport.canEdit(other),
+                             "only a single image file offers image Edit")
             }
         } catch {
             suite.expect(false, "history image editor fixture: \(error)")

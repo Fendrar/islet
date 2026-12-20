@@ -7,18 +7,21 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MediaSettings: View {
+    let host: MediaWorkspaceHost
+
     var body: some View {
-        MediaWorkspaceView(compact: false)
+        MediaWorkspaceView(compact: false, host: host)
             .padding(16)
     }
 }
 
 struct PanelMediaView: View {
+    let host: MediaWorkspaceHost
     var onClose: () -> Void
 
     var body: some View {
         // Both the menu panel and launcher already scroll their utility content.
-        MediaWorkspaceView(compact: true, onClose: onClose, scrollsContent: false)
+        MediaWorkspaceView(compact: true, onClose: onClose, host: host, scrollsContent: false)
             .onAppear { PanelInteractionState.shared.viewKeepsPopoverOpen = true }
             .onDisappear { PanelInteractionState.shared.viewKeepsPopoverOpen = false }
     }
@@ -59,15 +62,11 @@ struct MediaWorkspaceView: View {
     @Environment(\.notchSettingsPreview) private var notchPreview
 
     @AppStorage(DefaultsKey.mediaLastTool) private var toolRaw = MediaTool.videoCompressor.rawValue
-    @AppStorage(DefaultsKey.mediaVideoStart) private var videoStart = 0.0
-    @AppStorage(DefaultsKey.mediaVideoEnd) private var videoEnd = 0.0
     @AppStorage(DefaultsKey.mediaVideoQuality) private var videoQuality = 0.68
     @AppStorage(DefaultsKey.mediaVideoMaxDimension) private var videoMaxDimension = 1280
     @AppStorage(DefaultsKey.mediaVideoSizing) private var videoSizingRaw = MediaSizingMode.resolution.rawValue
     @AppStorage(DefaultsKey.mediaVideoTargetMegabytes) private var videoTargetMegabytes = 20
 
-    @AppStorage(DefaultsKey.mediaGIFStart) private var gifStart = 0.0
-    @AppStorage(DefaultsKey.mediaGIFEnd) private var gifEnd = 0.0
     @AppStorage(DefaultsKey.mediaGIFWidth) private var gifWidth = 720
     @AppStorage(DefaultsKey.mediaGIFFPS) private var gifFPS = 12.0
     @AppStorage(DefaultsKey.mediaGIFLoops) private var gifLoops = true
@@ -136,6 +135,7 @@ struct MediaWorkspaceView: View {
     var onClose: (() -> Void)?
     private let initialInputs: [URL]
     private let initialTool: MediaTool?
+    private let host: MediaWorkspaceHost?
     private let acceptsDirectDrops: Bool
     private let preservesServiceState: Bool
     private let onContentHeightChange: ((CGFloat) -> Void)?
@@ -146,6 +146,7 @@ struct MediaWorkspaceView: View {
          media: MediaService = .shared, initialInputs: [URL] = [],
          initialTool: MediaTool? = nil, preservesServiceState: Bool = false,
          acceptsDirectDrops: Bool = true, workspace: MediaWorkspaceSelection? = nil,
+         host: MediaWorkspaceHost? = nil,
          onContentHeightChange: ((CGFloat) -> Void)? = nil,
          onToolChange: (() -> Void)? = nil,
          scrollsContent: Bool = true) {
@@ -155,11 +156,12 @@ struct MediaWorkspaceView: View {
         self.acceptsDirectDrops = acceptsDirectDrops
         self.initialInputs = initialInputs
         self.initialTool = initialTool
+        self.host = host
         self.preservesServiceState = preservesServiceState
         self.onContentHeightChange = onContentHeightChange
         self.onToolChange = onToolChange
         self.scrollsContent = scrollsContent
-        _workspace = StateObject(wrappedValue: workspace ?? MediaWorkspaceSelection())
+        _workspace = StateObject(wrappedValue: workspace ?? host?.resumeExport() ?? MediaWorkspaceSelection())
     }
 
     private var inputURL: URL? { inputURLs.first }
@@ -181,18 +183,10 @@ struct MediaWorkspaceView: View {
     private var selectedTool: MediaTool {
         get { workspace.tool ?? MediaSupport.sanitizedTool(toolRaw) }
         nonmutating set {
-            workspace.pendingDrop = nil
-            cancelVideoImport()
-            if preservesServiceState { workspace.tool = newValue }
-            else { toolRaw = newValue.rawValue }
-            inputImageSize = newValue == .imageCompressor
-                ? inputURL.flatMap { MediaSupport.imageDisplaySize(at: $0) }
-                : nil
-            outputURL = defaultOutputURL(for: inputURLs, tool: newValue)
-            outputWasChosenManually = false
+            if !preservesServiceState { toolRaw = newValue.rawValue }
+            changeTool(to: newValue)
             applyMediaDefaults(for: inputURL, tool: newValue)
-            localMessage = nil
-            media.reset()
+            media.reset(for: workspace)
         }
     }
 
@@ -207,6 +201,11 @@ struct MediaWorkspaceView: View {
     }
 
     private var isRunning: Bool {
+        if case .running = workspace.state { return true }
+        return false
+    }
+
+    private var serviceIsRunning: Bool {
         if case .running = media.state { return true }
         return false
     }
@@ -219,6 +218,9 @@ struct MediaWorkspaceView: View {
             }
             if !workspace.loadedInitialInputs {
                 workspace.loadedInitialInputs = true
+                // The saved preference seeds a panel only once. Its selection
+                // and tool must continue to agree when another panel switches.
+                if workspace.tool == nil { workspace.tool = selectedTool }
                 if let initialTool {
                     if preservesServiceState { workspace.tool = initialTool }
                     else { selectedTool = initialTool }
@@ -254,6 +256,7 @@ struct MediaWorkspaceView: View {
         }
         .onChange(of: featureRuntime.revision) {
             if !AppFeature.mediaTools.isAvailable {
+                workspace.pendingDrop = nil
                 mediaDefaultsTask?.cancel()
                 workspace.durationLoading.cancel()
                 cancelVideoImport()
@@ -487,7 +490,7 @@ struct MediaWorkspaceView: View {
                     if videoSizing == .resolution {
                         stepperInt(l10n.s.mediaMaxSize, value: $videoMaxDimension, range: 640...3840, step: 320, suffix: "px")
                     }
-                    timeRangeRow(start: $videoStart, end: $videoEnd)
+                    timeRangeRow(start: $workspace.trimStart, end: $workspace.trimEnd)
                 }
             }
             .panelCard()
@@ -505,7 +508,7 @@ struct MediaWorkspaceView: View {
                     if gifSizing == .resolution {
                         fpsSliderRow(value: $gifFPS, range: 1...30)
                     }
-                    timeRangeRow(start: $gifStart, end: $gifEnd)
+                    timeRangeRow(start: $workspace.trimStart, end: $workspace.trimEnd)
                 }
             }
             .panelCard()
@@ -581,7 +584,7 @@ struct MediaWorkspaceView: View {
                 Label(actionTitle, systemImage: selectedTool == .textExtractor ? "text.viewfinder" : "play.fill")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(inputURLs.isEmpty || isRunning)
+            .disabled(inputURLs.isEmpty || serviceIsRunning)
 
             if selectedTool == .videoCompressor {
                 Button {
@@ -598,7 +601,7 @@ struct MediaWorkspaceView: View {
 
             if isRunning {
                 Button {
-                    media.cancel()
+                    media.cancel(for: workspace)
                 } label: {
                     Label(l10n.s.mediaCancel, systemImage: "xmark")
                 }
@@ -611,7 +614,7 @@ struct MediaWorkspaceView: View {
 
     @ViewBuilder
     private var statusCard: some View {
-        switch media.state {
+        switch workspace.state {
         case .idle, .ready:
             if let localMessage {
                 messageCard(localMessage, systemImage: "exclamationmark.triangle.fill", color: .orange)
@@ -630,7 +633,7 @@ struct MediaWorkspaceView: View {
             }
             .panelCard()
         case let .completed(result):
-            resultCard(result)
+            if workspace.matches(result) { resultCard(result) }
         case let .failed(failure):
             messageCard(message(for: failure), systemImage: "exclamationmark.triangle.fill", color: .orange)
         case .cancelled:
@@ -705,10 +708,11 @@ struct MediaWorkspaceView: View {
                     }
                 }
                 Button {
-                    run()
+                    if workspace.matches(result) { run() }
                 } label: {
                     Label(l10n.s.mediaRunAgain, systemImage: "arrow.clockwise")
                 }
+                .disabled(serviceIsRunning)
             }
             .controlSize(.small)
         }
@@ -1378,16 +1382,29 @@ struct MediaWorkspaceView: View {
         }
     }
 
+    // A modeless island panel can outlive the selection or conversion that
+    // opened it. A later drop, tool switch, job or dismissal supersedes it.
+    private func pickFile(_ panel: NSSavePanel, apply: @escaping () -> Void) {
+        guard !Self.panelModalActive, !isRunning, AppFeature.mediaTools.isAvailable else { return }
+        let tool = selectedTool
+        let inputs = inputURLs
+        let request = UUID()
+        workspace.pendingDrop = request
+        Self.runPanelModal(panel) { response in
+            guard workspace.pendingDrop == request else { return }
+            workspace.pendingDrop = nil
+            guard response == .OK, !isRunning, AppFeature.mediaTools.isAvailable,
+                  selectedTool == tool, inputURLs == inputs else { return }
+            apply()
+        }
+    }
+
     private func chooseInput() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = MediaSupport.acceptedInputTypes
-        Self.runPanelModal(panel) { response in
-            if response == .OK {
-                takeInputs(panel.urls)
-            }
-        }
+        pickFile(panel) { takeInputs(panel.urls) }
     }
 
     /// Opens the tool the files ask for, then takes them. A file the tools
@@ -1400,7 +1417,7 @@ struct MediaWorkspaceView: View {
             return values.contentType
         }
         guard let tool = MediaSupport.tool(forInputTypes: types, current: selectedTool) else {
-            media.rejectUnsupportedInput()
+            workspace.rejectUnsupportedInput()
             return
         }
         if tool != selectedTool { selectedToolBinding.wrappedValue = tool }
@@ -1409,30 +1426,29 @@ struct MediaWorkspaceView: View {
 
     private func chooseOutput() {
         guard let inputURL else { return }
+        let type = outputType
         if selectedTool == .imageCompressor, inputURLs.count > 1 {
             let panel = NSOpenPanel()
             panel.canChooseFiles = false
             panel.canChooseDirectories = true
             panel.allowsMultipleSelection = false
             panel.directoryURL = outputURL ?? inputURL.deletingLastPathComponent()
-            Self.runPanelModal(panel) { response in
-                if response == .OK, let url = panel.url {
-                    outputURL = url
-                    outputWasChosenManually = true
-                }
+            pickFile(panel) {
+                guard let url = panel.url else { return }
+                outputURL = url
+                outputWasChosenManually = true
             }
             return
         }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [outputType]
+        panel.allowedContentTypes = [type]
         let fallback = defaultOutputURL(for: inputURLs, tool: selectedTool)
         panel.directoryURL = (outputURL ?? fallback)?.deletingLastPathComponent()
         panel.nameFieldStringValue = (outputURL ?? fallback)?.lastPathComponent ?? ""
-        Self.runPanelModal(panel) { response in
-            if response == .OK, let url = panel.url {
-                outputURL = url
-                outputWasChosenManually = true
-            }
+        pickFile(panel) {
+            guard outputType == type, let url = panel.url else { return }
+            outputURL = url
+            outputWasChosenManually = true
         }
     }
 
@@ -1515,7 +1531,7 @@ struct MediaWorkspaceView: View {
             guard !isRunning, AppFeature.mediaTools.isAvailable, selectedTool == tool else { return }
             let urls = MediaSupport.urlsInProviderOrder(indexedURLs)
             guard urls.count == providers.count else {
-                media.rejectUnsupportedInput()
+                workspace.rejectUnsupportedInput()
                 return
             }
             takeInputs(urls)
@@ -1523,31 +1539,38 @@ struct MediaWorkspaceView: View {
         return true
     }
 
+    private func changeTool(to tool: MediaTool) {
+        applyInputs(tool.acceptsInputs(inputURLs) ? inputURLs : [], for: tool)
+    }
+
     private func setInputs(_ urls: [URL], resetsMedia: Bool = true) {
+        let tool = selectedTool
+        guard tool.acceptsInputs(urls) else {
+            if !isRunning { workspace.rejectUnsupportedInput() }
+            return
+        }
+        applyInputs(urls, for: tool)
+        applyMediaDefaults(for: inputURL, tool: tool)
+        if resetsMedia { media.reset(for: workspace) }
+    }
+
+    private func applyInputs(_ urls: [URL], for tool: MediaTool) {
         workspace.pendingDrop = nil
         cancelVideoImport()
-        inputURLs = selectedTool == .imageCompressor ? urls : Array(urls.prefix(1))
-        inputImageSize = selectedTool == .imageCompressor
+        workspace.tool = tool
+        inputURLs = urls
+        inputImageSize = tool == .imageCompressor
             ? inputURL.flatMap { MediaSupport.imageDisplaySize(at: $0) }
             : nil
-        outputURL = defaultOutputURL(for: inputURLs, tool: selectedTool)
+        outputURL = defaultOutputURL(for: inputURLs, tool: tool)
         outputWasChosenManually = false
-        applyMediaDefaults(for: inputURL, tool: selectedTool)
         localMessage = nil
-        if resetsMedia { media.reset() }
     }
 
     private func clearInput() {
-        workspace.pendingDrop = nil
-        mediaDefaultsTask?.cancel()
-        workspace.durationLoading.reset()
-        cancelVideoImport()
-        inputURLs = []
-        inputImageSize = nil
-        outputURL = nil
-        outputWasChosenManually = false
-        localMessage = nil
-        media.reset()
+        applyMediaDefaults(for: nil, tool: selectedTool)
+        applyInputs([], for: selectedTool)
+        media.reset(for: workspace)
     }
 
     private func applyMediaDefaults(for url: URL?, tool: MediaTool, replacingInput: Bool = true) {
@@ -1557,8 +1580,8 @@ struct MediaWorkspaceView: View {
             workspace.durationLoading.reset()
             // Zero means the full recording until its actual duration arrives.
             // Never leave a previous input's saved trim on a newly chosen file.
-            if tool == .videoCompressor { videoStart = 0; videoEnd = 0 }
-            else if tool == .gifMaker { gifStart = 0; gifEnd = 0 }
+            workspace.trimStart = 0
+            workspace.trimEnd = 0
         }
         guard AppFeature.mediaTools.isAvailable,
               let request = workspace.durationLoading.start(url: url, tool: tool) else { return }
@@ -1569,16 +1592,7 @@ struct MediaWorkspaceView: View {
                 guard inputURL == request.url, selectedTool == request.tool,
                       AppFeature.mediaTools.isAvailable,
                       let duration = workspace.durationLoading.finish(request, duration: duration) else { return }
-                switch tool {
-                case .videoCompressor:
-                    videoStart = 0
-                    videoEnd = duration
-                case .gifMaker:
-                    gifStart = 0
-                    gifEnd = duration
-                case .imageCompressor, .textExtractor:
-                    break
-                }
+                if workspace.trimEnd == 0 { workspace.trimEnd = duration }
             }
         }
     }
@@ -1640,8 +1654,14 @@ struct MediaWorkspaceView: View {
     }
 
     private func run() {
+        guard !serviceIsRunning else { return }
         guard let inputURL, !inputURLs.isEmpty else {
             localMessage = l10n.s.mediaErrorNoFile
+            return
+        }
+        guard selectedTool.acceptsInputs(inputURLs) else {
+            applyInputs([], for: selectedTool)
+            if !isRunning { workspace.rejectUnsupportedInput() }
             return
         }
         let outputURL = outputURL ?? defaultOutputURL(for: inputURLs, tool: selectedTool)
@@ -1652,11 +1672,12 @@ struct MediaWorkspaceView: View {
         workspace.pendingDrop = nil
         self.outputURL = outputURL
         localMessage = nil
+        host?.lastExport = workspace
         switch selectedTool {
         case .videoCompressor:
             media.compressVideo(inputURL: inputURL, outputURL: outputURL,
-                                options: MediaVideoOptions(start: videoStart,
-                                                           end: videoEnd,
+                                options: MediaVideoOptions(start: workspace.trimStart,
+                                                           end: workspace.trimEnd,
                                                            quality: videoQuality,
                                                            maxDimension: videoMaxDimension,
                                                            fps: 30,
@@ -1664,18 +1685,18 @@ struct MediaWorkspaceView: View {
                                                            codec: .h264,
                                                            sizing: videoSizing,
                                                            targetBytes: MediaSupport.targetBytes(
-                                                               megabytes: videoTargetMegabytes)))
+                                                               megabytes: videoTargetMegabytes)), workspace: workspace)
         case .gifMaker:
             media.makeGIF(inputURL: inputURL, outputURL: outputURL,
-                          options: MediaGIFOptions(start: gifStart,
-                                                   end: gifEnd,
+                          options: MediaGIFOptions(start: workspace.trimStart,
+                                                   end: workspace.trimEnd,
                                                    quality: 0.74,
                                                    width: gifWidth,
                                                    fps: gifFPS,
                                                    loops: gifLoops,
                                                    sizing: gifSizing,
                                                    targetBytes: MediaSupport.targetBytes(
-                                                       megabytes: gifTargetMegabytes)))
+                                                       megabytes: gifTargetMegabytes)), workspace: workspace)
         case .imageCompressor:
             if inputURLs.count > 1 {
                 let outputDirectory = imageSaveInSubfolder
@@ -1684,17 +1705,18 @@ struct MediaWorkspaceView: View {
                     : outputURL
                 media.processImages(inputURLs: inputURLs,
                                     outputDirectory: outputDirectory,
-                                    options: currentImageOptions)
+                                    options: currentImageOptions, workspace: workspace)
             } else {
                 media.compressImage(inputURL: inputURL,
                                     outputURL: outputURL,
-                                    options: currentImageOptions)
+                                    options: currentImageOptions, workspace: workspace)
             }
         case .textExtractor:
             media.extractText(inputURL: inputURL, outputURL: outputURL,
                               options: MediaTextOptions(accurate: textAccurate,
                                                         languageCorrection: true,
-                                                        recognitionLanguages: MediaSupport.recognitionLanguages(for: l10n.language.rawValue)))
+                                                        recognitionLanguages: MediaSupport.recognitionLanguages(for: l10n.language.rawValue)),
+                              workspace: workspace)
         }
     }
 
