@@ -62,6 +62,28 @@ Para probar cambios sin tocar la app instalada:
 ./build.sh --test
 ```
 
+## Versiones
+
+Las versiones de Islet se nombran por su fecha, `AAAA.MM.DD`. Cada una tiene su tag `islet-AAAA.MM.DD` y su [release](https://github.com/Fendrar/islet/releases), y [NOVEDADES.md](NOVEDADES.md) cuenta qué trae y en qué versión de Vorssaint se basa. Ajustes › Acerca de muestra la versión de Islet compilada: `2026.12.20+3` son tres commits después de 2026.12.20.
+
+La app sigue llevando dentro la versión de Vorssaint (3.4.6), porque sus avisos de novedades la comparan con las suyas. [CHANGELOG.md](CHANGELOG.md) es el de Vorssaint.
+
+Para sacar una versión, anota lo nuevo bajo «Sin publicar» en NOVEDADES.md y luego:
+
+```bash
+Tools/islet-release.sh
+```
+
+```bash
+Tools/islet-release.sh new
+```
+
+```bash
+Tools/islet-release.sh publish
+```
+
+El primero enseña lo que aún no tiene versión; `new` crea la de hoy (commit y tag, solo en el Mac); `publish` sube `personal` a `main`, los tags `islet-*` y sus releases, y pregunta antes.
+
 ## Seguir a Vorssaint
 
 El remoto `upstream` apunta al repositorio oficial y no admite `push`. Para ver qué ha añadido Vorssaint desde la última revisión:
@@ -69,6 +91,8 @@ El remoto `upstream` apunta al repositorio oficial y no admite `push`. Para ver 
 ```bash
 Tools/upstream-news.sh
 ```
+
+Los tags `v3.4.6` y demás vienen de Vorssaint: no uses `git push --tags`, que los subiría a este repositorio.
 
 ## Licencia
 

@@ -851,6 +851,25 @@ if (( PERSONAL )); then
     for strings in "$STAGE"/Contents/Resources/*.lproj/InfoPlist.strings(N); do
         /usr/bin/perl -pi -e 's/Vorssaint/Islet/g if /=/' "$strings"
     done
+    # Islet's own version, shown in About beside the Vorssaint version the
+    # bundle keeps (its update prompts compare that one): the date of the
+    # latest islet-* tag, 2026.12.20, with "+3" for three commits since. A
+    # source download has no git; it reads ISLET_VERSION, which
+    # Tools/islet-release.sh writes for each release.
+    ISLET_VERSION=""
+    ISLET_DESCRIBE="$(git describe --tags --long --match 'islet-[0-9]*' HEAD 2>/dev/null || true)"
+    if [[ -n "$ISLET_DESCRIBE" ]]; then
+        ISLET_SINCE="${ISLET_DESCRIBE%-g*}"
+        ISLET_VERSION="${${ISLET_SINCE%-*}#islet-}"
+        ISLET_SINCE="${ISLET_SINCE##*-}"
+        (( ISLET_SINCE > 0 )) && ISLET_VERSION="$ISLET_VERSION+$ISLET_SINCE"
+    elif [[ -f ISLET_VERSION ]]; then
+        ISLET_VERSION="$(<ISLET_VERSION)"
+    fi
+    if [[ -n "$ISLET_VERSION" ]]; then
+        /usr/libexec/PlistBuddy -c "Add :IsletVersion string '$ISLET_VERSION'" "$STAGE/Contents/Info.plist"
+        echo "  Islet $ISLET_VERSION"
+    fi
 fi
 FAN_HELPER_VERSION="$(
     export LC_ALL=C

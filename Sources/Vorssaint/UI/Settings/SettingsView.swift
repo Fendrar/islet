@@ -754,7 +754,7 @@ struct AboutSettings: View {
                 Text(AppInfo.name)
                     .font(.title2.bold())
                 HStack(spacing: 6) {
-                    Text("\(l10n.s.versionPrefix) \(AppInfo.version)")
+                    Text("\(l10n.s.versionPrefix) \(AppInfo.isletVersion ?? AppInfo.version)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if AppInfo.isBeta {
@@ -766,6 +766,11 @@ struct AboutSettings: View {
                             .foregroundStyle(.orange)
                             .clipShape(Capsule())
                     }
+                }
+                if AppInfo.isletVersion != nil {
+                    Text(IsletVersionStrings.localized(l10n.language).basedOn(AppInfo.version))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
                 if AppInfo.isDeveloperBuild, let commit = AppInfo.buildCommit {
                     // Dev-only: which source commit this build came from. Never shipped.

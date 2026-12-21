@@ -29,6 +29,14 @@ enum AppInfo {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
+    /// Islet's own version, the date of its release (2026.12.20), with "+3"
+    /// for three commits made since. build.sh stamps it into Islet builds
+    /// only; `version` stays the Vorssaint release Islet builds on, which
+    /// the update prompts compare.
+    static var isletVersion: String? {
+        Bundle.main.object(forInfoDictionaryKey: "IsletVersion") as? String
+    }
+
     /// True for the local "Vorssaint (Developer)" build (bundle id ends in `.dev`).
     /// It is never published and never auto-updates; all work is tested here first.
     static var isDeveloperBuild: Bool {
