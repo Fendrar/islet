@@ -1115,8 +1115,19 @@ enum UpdateFeatureTests {
                && MediaSupport.tool(forInputTypes: [.mpeg4Movie], current: .imageCompressor) == .videoCompressor
                && MediaSupport.tool(forInputTypes: [.quickTimeMovie], current: .gifMaker) == .gifMaker,
                "a file opens the tool it needs, keeping the one on screen when it fits")
+        let shrinksPDFs = NotchHomeSupport.isEnabled
+        suite.expect(MediaTool.offered == (shrinksPDFs ? MediaTool.allCases
+                                           : [.videoCompressor, .gifMaker, .imageCompressor, .textExtractor])
+               && MediaSupport.acceptedInputTypes.contains(.pdf) == shrinksPDFs
+               && MediaSupport.sanitizedTool(MediaTool.pdfCompressor.rawValue)
+                   == (shrinksPDFs ? .pdfCompressor : .videoCompressor),
+               "only Islet's own build offers the PDF tool; other builds keep the four they had")
+        suite.expect(MediaSupport.tool(forInputTypes: [.pdf], current: .imageCompressor)
+                   == (shrinksPDFs ? .pdfCompressor : nil)
+               && MediaSupport.tool(forInputTypes: [.pdf, .pdf], current: .pdfCompressor) == nil,
+               "one PDF opens the PDF tool where it is offered; two are refused")
         suite.expect(MediaSupport.tool(forInputTypes: [.mpeg4Movie, .mpeg4Movie], current: .videoCompressor) == nil
-               && MediaSupport.tool(forInputTypes: [.pdf], current: .imageCompressor) == nil
+               && (shrinksPDFs || MediaSupport.tool(forInputTypes: [.pdf], current: .imageCompressor) == nil)
                && MediaSupport.tool(forInputTypes: [.png, nil], current: .imageCompressor) == nil
                && MediaSupport.tool(forInputTypes: [], current: .imageCompressor) == nil,
                "two videos, a PDF, an unreadable file or nothing are still refused")

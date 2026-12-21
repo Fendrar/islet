@@ -17,6 +17,7 @@ enum NotchFileToolsSupport {
     static func optimizationTool(for urls: [URL]) -> MediaTool? {
         if MediaTool.imageCompressor.acceptsInputs(urls) { return .imageCompressor }
         if MediaTool.videoCompressor.acceptsInputs(urls) { return .videoCompressor }
+        if MediaTool.pdfCompressor.acceptsInputs(urls) { return .pdfCompressor }
         return nil
     }
 

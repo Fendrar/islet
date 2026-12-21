@@ -5,6 +5,7 @@ import AppKit
 import AVFoundation
 import Darwin
 import ImageIO
+import PDFKit
 import UniformTypeIdentifiers
 import Vision
 
@@ -96,6 +97,10 @@ enum MediaFailure: Equatable {
     case gifTooLong(maxSeconds: Int)
     case targetTooSmall
     case watermarkUnavailable
+    /// The PDF asks for a password before it can be read.
+    case pdfLocked
+    /// The reduced copy came out no smaller, so none is kept.
+    case pdfNotSmaller
     case cancelled
     case failed(String)
 }
@@ -276,6 +281,14 @@ final class MediaService: ObservableObject {
                      workspace: MediaWorkspaceSelection? = nil) {
         run(.textExtractor, workspace: workspace) { [weak self] id, token in
             try self?.extractTextWork(inputURL: inputURL, outputURL: outputURL, options: options,
+                                      operationID: id, token: token)
+        }
+    }
+
+    func compressPDF(inputURL: URL, outputURL: URL, quality: Double,
+                     workspace: MediaWorkspaceSelection? = nil) {
+        run(.pdfCompressor, workspace: workspace) { [weak self] id, token in
+            try self?.compressPDFWork(inputURL: inputURL, outputURL: outputURL, quality: quality,
                                       operationID: id, token: token)
         }
     }
@@ -794,6 +807,41 @@ final class MediaService: ObservableObject {
                                  outputBytes: outputURL.map(fileSize) ?? Int64(text.utf8.count),
                                  elapsed: Date().timeIntervalSince(started),
                                  text: text)
+        publish(.completed(result), operationID: operationID)
+    }
+
+    private func compressPDFWork(inputURL: URL, outputURL: URL, quality: Double,
+                                 operationID: UUID, token: MediaCancellationToken) throws {
+        let started = Date()
+        guard let document = PDFDocument(url: inputURL), document.pageCount > 0 else {
+            throw MediaFailureBox(.unsupported)
+        }
+        guard !document.isLocked else { throw MediaFailureBox(.pdfLocked) }
+        try checkCancellation(token)
+        publish(.running(progress: 0.2, message: "pdf"), operationID: operationID)
+        let stagedOutputURL = try stagedOutput(inputURL: inputURL, outputURL: outputURL)
+        defer { MediaSupport.discardStagedOutput(stagedOutputURL) }
+        guard MediaPDFSupport.writeReduced(document, to: stagedOutputURL,
+                                           settings: MediaPDFSupport.settings(forQuality: quality)) else {
+            throw MediaFailureBox(.unsupported)
+        }
+        try checkCancellation(token)
+        // A text-only PDF has nothing to resample; a copy as big as the
+        // original would only be clutter next to it.
+        let originalBytes = fileSize(inputURL)
+        let reducedBytes = fileSize(stagedOutputURL)
+        guard reducedBytes > 0, originalBytes <= 0 || reducedBytes < originalBytes else {
+            throw MediaFailureBox(.pdfNotSmaller)
+        }
+        try commit(stagedOutputURL, at: outputURL, operationID: operationID, token: token)
+        MediaSupport.makeVisibleIfNeeded(outputURL)
+        let result = MediaResult(tool: .pdfCompressor,
+                                 inputURL: inputURL,
+                                 outputURL: outputURL,
+                                 originalBytes: originalBytes,
+                                 outputBytes: reducedBytes,
+                                 elapsed: Date().timeIntervalSince(started),
+                                 text: nil)
         publish(.completed(result), operationID: operationID)
     }
 

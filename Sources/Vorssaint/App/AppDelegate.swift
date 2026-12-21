@@ -200,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         // feature switched off in the hub never even instantiates here.
         FeatureRuntime.shared.syncAtLaunch()
         KeyRemapService.shared.syncWithPreferences()
+        AirDropAutoOffService.shared.syncWithPreferences()
         if !AppFeature.finderNewFile.isAvailable { FinderNewFileService.suspend() }
         if AppFeature.monitorPower.isAvailable, PowerSampler.hasInternalBattery {
             MaxCapacityProbe.shared.refreshIfStale()

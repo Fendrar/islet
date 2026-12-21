@@ -531,7 +531,9 @@ struct NotchSettings: View {
             destination(text.files, symbol: "tray.full", value: $shelfWindow, available: AppFeature.shelf.isAvailable)
             if shelfWindow { switchRow("hand.draw", text.dragReveal, isOn: $dragReveal) }
             if AppFeature.mediaTools.isAvailable {
-                Text(FeatureStrings.notchFiles(l10n.language).optimizeDropHint)
+                Text(MediaTool.pdfCompressor.isOffered
+                     ? MediaPDFStrings.localized(l10n.language).optimizeDropHint
+                     : FeatureStrings.notchFiles(l10n.language).optimizeDropHint)
                     .font(.caption).foregroundStyle(.secondary)
             }
         case .clipboard:

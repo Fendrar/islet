@@ -880,6 +880,22 @@ enum FeatureCatalogTests {
                "a wake owing nothing leaves Bluetooth off")
         suite.expect(!BluetoothSleepSupport.restores(owesRestore: true, isPoweredOn: true),
                "Bluetooth the user switched on first is left alone")
+        let airDropStart = Date(timeIntervalSince1970: 1_800_000_000)
+        suite.expect(AirDropAutoOffSupport.isReceiving("Everyone")
+                && AirDropAutoOffSupport.isReceiving("Contacts Only")
+                && AirDropAutoOffSupport.isReceiving(nil)
+                && !AirDropAutoOffSupport.isReceiving("Off"),
+               "AirDrop receives unless saved off, contacts being the system's default")
+        suite.expect(AirDropAutoOffSupport.activeSince(previous: nil, downloadsChanged: false, now: airDropStart)
+                == airDropStart
+                && AirDropAutoOffSupport.activeSince(previous: airDropStart, downloadsChanged: false,
+                                                     now: airDropStart + 600) == airDropStart
+                && AirDropAutoOffSupport.activeSince(previous: airDropStart, downloadsChanged: true,
+                                                     now: airDropStart + 600) == airDropStart + 600,
+               "the quiet spell counts from when AirDrop was found on, and again from each new download")
+        suite.expect(!AirDropAutoOffSupport.shouldTurnOff(activeSince: airDropStart, now: airDropStart + 14 * 60)
+                && AirDropAutoOffSupport.shouldTurnOff(activeSince: airDropStart, now: airDropStart + 15 * 60),
+               "AirDrop is switched off after a quarter hour without use, not before")
         var readControllerPower = false
         func controllerPower() -> Bool { readControllerPower = true; return false }
         _ = BluetoothSleepSupport.restores(owesRestore: false, isPoweredOn: controllerPower())

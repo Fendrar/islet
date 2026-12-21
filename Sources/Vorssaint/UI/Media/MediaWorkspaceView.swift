@@ -96,6 +96,7 @@ struct MediaWorkspaceView: View {
     @AppStorage(DefaultsKey.mediaImageSelectedProfileID) private var imageSelectedProfileID = ""
 
     @AppStorage(DefaultsKey.mediaTextAccurate) private var textAccurate = true
+    @AppStorage(DefaultsKey.mediaPDFQuality) private var pdfQuality = 0.68
 
     @StateObject private var workspace: MediaWorkspaceSelection
     private var inputURLs: [URL] {
@@ -175,6 +176,7 @@ struct MediaWorkspaceView: View {
     }
 
     private var guide: MediaGuideStrings { .localized(l10n.language) }
+    private var pdfText: MediaPDFStrings { .localized(l10n.language) }
 
     private var screenshotText: ScreenshotFeatureStrings {
         FeatureStrings.screenshot(l10n.language)
@@ -308,7 +310,7 @@ struct MediaWorkspaceView: View {
     private var toolPicker: some View {
         VStack(alignment: .leading, spacing: 5) {
             Picker("", selection: selectedToolBinding) {
-                ForEach(MediaTool.allCases) { tool in
+                ForEach(MediaTool.offered) { tool in
                     Text(title(for: tool)).tag(tool)
                 }
             }
@@ -328,6 +330,7 @@ struct MediaWorkspaceView: View {
         case .gifMaker: return guide.gif
         case .imageCompressor: return guide.image
         case .textExtractor: return guide.text
+        case .pdfCompressor: return pdfText.guide
         }
     }
 
@@ -359,7 +362,7 @@ struct MediaWorkspaceView: View {
                             Image(systemName: "square.and.arrow.down")
                                 .font(.system(size: compact ? 20 : 24, weight: .medium))
                                 .foregroundStyle(isDropTargeted ? Color.accentColor : .secondary)
-                            Text(guide.dropTitle)
+                            Text(MediaTool.pdfCompressor.isOffered ? pdfText.dropTitle : guide.dropTitle)
                                 .font(.system(size: compact ? 12 : 13, weight: .semibold))
                             Text(guide.dropHint)
                                 .font(.system(size: compact ? 10 : 11))
@@ -435,6 +438,7 @@ struct MediaWorkspaceView: View {
         case .videoCompressor, .gifMaker: return "film"
         case .imageCompressor: return inputURLs.count > 1 ? "photo.stack" : "photo"
         case .textExtractor: return "doc.text.viewfinder"
+        case .pdfCompressor: return "doc.richtext"
         }
     }
 
@@ -556,6 +560,11 @@ struct MediaWorkspaceView: View {
                     Text(l10n.s.mediaOCRFast).tag(false)
                 }
                 .pickerStyle(.segmented)
+            }
+            .panelCard()
+        case .pdfCompressor:
+            VStack(alignment: .leading, spacing: 10) {
+                compressionRow(value: $pdfQuality)
             }
             .panelCard()
         }
@@ -1354,6 +1363,7 @@ struct MediaWorkspaceView: View {
                 ? l10n.s.mediaStartConvertPDF
                 : l10n.s.mediaStartImage
         case .textExtractor: return l10n.s.mediaStartText
+        case .pdfCompressor: return pdfText.start
         }
     }
 
@@ -1363,6 +1373,7 @@ struct MediaWorkspaceView: View {
         case .gifMaker: return l10n.s.mediaToolGIF
         case .imageCompressor: return l10n.s.mediaToolImage
         case .textExtractor: return l10n.s.mediaToolText
+        case .pdfCompressor: return pdfText.tool
         }
     }
 
@@ -1717,6 +1728,9 @@ struct MediaWorkspaceView: View {
                                                         languageCorrection: true,
                                                         recognitionLanguages: MediaSupport.recognitionLanguages(for: l10n.language.rawValue)),
                               workspace: workspace)
+        case .pdfCompressor:
+            media.compressPDF(inputURL: inputURL, outputURL: outputURL, quality: pdfQuality,
+                              workspace: workspace)
         }
     }
 
@@ -1732,6 +1746,7 @@ struct MediaWorkspaceView: View {
             case .pdf: return .pdf
             }
         case .textExtractor: return .plainText
+        case .pdfCompressor: return .pdf
         }
     }
 
@@ -1754,6 +1769,8 @@ struct MediaWorkspaceView: View {
                                                outputSize: currentResizeMode.targetSize(for: sourceSize))
         case .textExtractor:
             return MediaSupport.uniqueOutputURL(for: inputURL, suffix: "-text", fileExtension: "txt")
+        case .pdfCompressor:
+            return MediaSupport.uniqueOutputURL(for: inputURL, suffix: "-compressed", fileExtension: "pdf")
         }
     }
 
@@ -1769,6 +1786,8 @@ struct MediaWorkspaceView: View {
                           maxSeconds)
         case .targetTooSmall: return l10n.s.mediaErrorTargetTooSmall
         case .watermarkUnavailable: return imageText.noLogo
+        case .pdfLocked: return pdfText.locked
+        case .pdfNotSmaller: return pdfText.notSmaller
         case .cancelled: return l10n.s.mediaCancelled
         case let .failed(message): return message.isEmpty ? l10n.s.mediaErrorUnsupported : message
         }

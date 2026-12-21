@@ -269,6 +269,7 @@ enum SettingsDirectory {
         let batteryRest = state.hardware.battery && state.batteryRest
         let tintedBattery = batteryRest && state.on(DefaultsKey.notchLowBatteryTint)
         let glassClarity = NotchHomeStrings.localized(language).glassClarity
+        let airDropOff = AirDropAutoOffStrings.localized(language).title
         let showsGlassClarity = NotchHomeSupport.isEnabled && state.on(DefaultsKey.notchLiquidGlassEnabled)
         let islandTerms: [SettingsSearchTerms] = [
             .init([notchEditor.layout, notch.size, notch.translucentBackground, notch.showOutline], notch: .layout),
@@ -394,6 +395,7 @@ enum SettingsDirectory {
                                         .init([bluetooth.enable], feature: .bluetoothSleep, when: state.hardware.bluetoothSleep),
                                         .init([bluetooth.restoreToggle], feature: .bluetoothSleep,
                                               when: state.hardware.bluetoothSleep && state.on(DefaultsKey.bluetoothSleepEnabled)),
+                                        .init([airDropOff], feature: .bluetoothSleep, when: NotchHomeSupport.isEnabled),
                                        ]),
                 SettingsDirectoryItem(page: .monitor, title: s.tabMonitor, icon: "chart.line.uptrend.xyaxis",
                                        keywords: [s.menuBarSpacingLabel, s.menuBarHideIconToggle, barStyle.label,

@@ -318,6 +318,7 @@ struct NotchFilesView: View {
         case .gifMaker: return l10n.s.mediaToolGIF
         case .imageCompressor: return l10n.s.mediaToolImage
         case .textExtractor: return l10n.s.mediaToolText
+        case .pdfCompressor: return MediaPDFStrings.localized(l10n.language).tool
         }
     }
 

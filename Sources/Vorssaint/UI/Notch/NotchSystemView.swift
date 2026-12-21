@@ -38,7 +38,9 @@ struct NotchSystemView: View {
                               wantsAttention: isBusy(snapshot.gpuUsage)))
         }
         if AppFeature.monitorMemory.isAvailable {
-            let ratio = snapshot.memoryUsed.flatMap { used in
+            // The kind of memory the monitor is set to show, as the panel and its
+            // detail show it, so the card and the page it opens agree.
+            let ratio = MonitorMemoryMetric.current.value(in: snapshot).flatMap { used in
                 snapshot.memoryTotal.flatMap { total in total > 0 ? Double(used) / Double(total) : nil }
             }
             cards.append(Card(kind: .memory, title: l10n.s.memorySection, symbol: "memorychip",

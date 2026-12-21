@@ -26,6 +26,7 @@ struct EnergySettings: View {
     @AppStorage(DefaultsKey.extraBrightnessLevel) private var extraBrightnessLevel = 100
     @AppStorage(DefaultsKey.bluetoothSleepEnabled) private var bluetoothSleepEnabled = false
     @AppStorage(DefaultsKey.bluetoothSleepRestoreOnWake) private var bluetoothSleepRestoreOnWake = true
+    @AppStorage(DefaultsKey.airDropAutoOff) private var airDropAutoOff = false
     @AppStorage(DefaultsKey.defaultDuration) private var defaultDuration = 0
     @AppStorage(DefaultsKey.batteryLimit) private var batteryLimit = 10
     @AppStorage(DefaultsKey.keepAwakeAutoStart) private var keepAwakeAutoStart = false
@@ -66,6 +67,9 @@ struct EnergySettings: View {
                 if (focus == nil || focus == .bluetoothSleep), AppFeature.bluetoothSleep.isAvailable {
                     bluetoothCard
                         .settingsSectionAnchor(.bluetoothSleep, cornerRadius: 16)
+                }
+                if focus == nil || focus == .bluetoothSleep, NotchHomeSupport.isEnabled {
+                    airDropCard
                 }
             }
             .frame(maxWidth: 760)
@@ -523,6 +527,21 @@ struct EnergySettings: View {
                             caption: strings.unsupported) {
                     EmptyView()
                 }
+            }
+        }
+    }
+
+    // MARK: - AirDrop off when unused (Islet)
+
+    private var airDropCard: some View {
+        let strings = AirDropAutoOffStrings.localized(l10n.language)
+        return SettingsCard {
+            SettingsRow(symbol: "dot.radiowaves.up.forward", title: strings.title, caption: strings.caption) {
+                Toggle(strings.title, isOn: $airDropAutoOff)
+                    .labelsHidden()
+                    .onChange(of: airDropAutoOff) { _, _ in
+                        AirDropAutoOffService.shared.syncWithPreferences()
+                    }
             }
         }
     }
