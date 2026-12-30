@@ -6,6 +6,10 @@ Hasta 2026.12.10 la app se compilaba como «Vorssaint Personal»; desde 2026.12.
 
 ## Sin publicar
 
+## 2026.12.30
+
+Basada en Vorssaint 3.4.6.
+
 ### Nuevo
 - Herramientas multimedia: una herramienta PDF reduce un PDF remuestreando sus imágenes, en los tres niveles de compresión, sin tocar el texto ni los enlaces. No acepta PDF bloqueados y no guarda una copia que no ocupe menos. Optimizar multimedia, en la isla, también acepta un PDF.
 - Ajustes › Energía: un interruptor apaga la recepción de AirDrop tras 15 minutos sin usarla.
