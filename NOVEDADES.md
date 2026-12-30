@@ -6,6 +6,17 @@ Hasta 2026.12.10 la app se compilaba como «Vorssaint Personal»; desde 2026.12.
 
 ## Sin publicar
 
+### Cambios
+- Trae Vorssaint 3.4.7 (ver [CHANGELOG.md](CHANGELOG.md)).
+- Permisos en macOS 27.3: Islet distingue el acceso completo del parcial, cuando macOS solo le deja controlar algunas apps, y explica dónde cambiarlo.
+- El limpiador y el desinstalador preguntan al sistema si tienen acceso al disco, en vez de probar a leer las carpetas de Safari, Mail y Mensajes.
+
+### Arreglos
+- Cortar y pegar en el Finder deja pasar ⌘X, ⌘C y ⌘V si Islet no tiene permiso sobre el Finder.
+- Ajustar ventana avisa si Islet no puede controlar la app de delante, en vez de mover la ventana de otra.
+- Un cambio de permisos durante el modo limpieza ya no reactiva antes de tiempo las funciones del mouse que tenía en pausa.
+- El volumen del Finder elegido en el mezclador se mantiene cuando empieza a sonar una vista rápida.
+
 ## 2026.12.30
 
 Basada en Vorssaint 3.4.6.

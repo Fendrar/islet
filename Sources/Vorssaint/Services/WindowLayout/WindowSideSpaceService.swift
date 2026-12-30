@@ -32,6 +32,11 @@ final class WindowSideSpaceService: ObservableObject {
         let leading = UserDefaults.standard.integer(forKey: DefaultsKey.windowSideSpaceLeading)
         guard case .failure(let error) = WindowLayoutService.shared.toggleSideSpace(leading: leading) else { return }
         if error == .missingAccessibility { Permissions.shared.requestAccessibility(); return }
+        // On macOS 27.3 the app in front can be one Islet was not allowed to control.
+        if case .appAccessDenied(let name) = error {
+            NotchService.shared.showIsletNotice("\(name) · \(L10n.shared.s.permissionRequired)", symbol: "hand.raised")
+            return
+        }
         NotchService.shared.showIsletNotice(WindowSideSpaceStrings.localized(L10n.shared.language).noWindow,
                                             symbol: "macwindow")
     }

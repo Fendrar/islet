@@ -108,7 +108,7 @@ struct PanelUninstallerView: View {
                 } onSelect: { url in
                     QuickUninstall.shared.start(appURL: url)
                 } loadApps: { UninstallerSupport.offeredApplications() }
-                if !permissions.fullDiskAccess {
+                if !permissions.fullDiskAccess, !permissions.diskAccessIsUnknown {
                     FullDiskAccessNote(compact: true)
                 }
             }
@@ -136,7 +136,7 @@ struct PanelUninstallerView: View {
                 UninstallRefusalNote(refusal: refusal, compact: true)
             }
 
-            if !permissions.fullDiskAccess {
+            if !permissions.fullDiskAccess, !permissions.diskAccessIsUnknown {
                 FullDiskAccessNote(compact: true)
             }
         }
