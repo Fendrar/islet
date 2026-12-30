@@ -3,13 +3,14 @@
 
 import Foundation
 
-/// Switches AirDrop receiving off after a quarter hour without use, so
-/// "Everyone", chosen for one transfer, does not stay open for days.
+/// Takes AirDrop from "Everyone" back to "Contacts Only" after a quarter hour
+/// without use, so a mode chosen for one transfer does not stay for days. It
+/// never switches AirDrop off: the iPhone would then stop finding this Mac.
 ///
 /// Islet's own utility. Nothing runs while it is off. While on, one check a
 /// minute reads sharingd's saved mode and the Downloads folder's date; the
-/// switch-off saves "Off" and restarts sharingd, which reads the mode only as
-/// it starts (launchd brings it straight back).
+/// change saves the mode and restarts sharingd, which reads it only as it
+/// starts (launchd brings it straight back).
 final class AirDropAutoOffService {
     static let shared = AirDropAutoOffService()
 
@@ -49,7 +50,7 @@ final class AirDropAutoOffService {
     }
 
     private func check(now: Date = Date()) {
-        guard AirDropAutoOffSupport.isReceiving(Self.currentMode()) else {
+        guard AirDropAutoOffSupport.isOpenToEveryone(Self.currentMode()) else {
             activeSince = nil
             return
         }
@@ -58,9 +59,9 @@ final class AirDropAutoOffService {
         downloadsDate = downloads
         let since = AirDropAutoOffSupport.activeSince(previous: activeSince, downloadsChanged: changed, now: now)
         activeSince = since
-        guard AirDropAutoOffSupport.shouldTurnOff(activeSince: since, now: now) else { return }
+        guard AirDropAutoOffSupport.shouldNarrow(activeSince: since, now: now) else { return }
         activeSince = nil
-        turnOff()
+        returnToContacts()
     }
 
     private static func currentMode() -> String? {
@@ -76,13 +77,15 @@ final class AirDropAutoOffService {
         return try? folder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 
-    private func turnOff() {
-        CFPreferencesSetAppValue(Self.modeKey, AirDropAutoOffSupport.offMode as CFString, Self.domain)
+    private func returnToContacts() {
+        CFPreferencesSetAppValue(Self.modeKey, AirDropAutoOffSupport.contactsMode as CFString, Self.domain)
         CFPreferencesAppSynchronize(Self.domain)
         DispatchQueue.global(qos: .utility).async {
             _ = BoundedProcessRunner.run("/usr/bin/killall", ["sharingd"], timeout: 5, maxOutputBytes: 4096)
         }
         let strings = AirDropAutoOffStrings.localized(L10n.shared.language)
+        // In the island, since macOS may be keeping Islet's notifications silent.
+        guard !NotchService.shared.showIsletNotice(strings.notice, symbol: "person.2.fill") else { return }
         Notifier.post(title: strings.notificationTitle, body: strings.notificationBody)
     }
 }

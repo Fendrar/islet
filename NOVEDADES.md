@@ -7,6 +7,9 @@ Hasta 2026.12.10 la app se compilaba como «Vorssaint Personal»; desde 2026.12.
 ## Sin publicar
 
 ### Cambios
+- El interruptor de AirDrop en Ajustes › Energía ya no lo apaga: tras 15 minutos abierto a todos sin recibir nada, lo devuelve a Solo contactos, así que tu iPhone sigue encontrando el Mac. Lo avisa en la isla.
+
+### Cambios
 - Trae Vorssaint 3.4.7 (ver [CHANGELOG.md](CHANGELOG.md)).
 - Permisos en macOS 27.3: Islet distingue el acceso completo del parcial, cuando macOS solo le deja controlar algunas apps, y explica dónde cambiarlo.
 - El limpiador y el desinstalador preguntan al sistema si tienen acceso al disco, en vez de probar a leer las carpetas de Safari, Mail y Mensajes.

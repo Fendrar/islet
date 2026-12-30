@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
-/// Words of Islet's AirDrop switch-off, in Settings and its notification.
+/// Words of Islet's return to Contacts Only, in Settings, the island and the
+/// notification used when the island cannot show it.
 struct AirDropAutoOffStrings {
     let title: String
     let caption: String
+    let notice: String
     let notificationTitle: String
     let notificationBody: String
 
@@ -13,14 +15,16 @@ struct AirDropAutoOffStrings {
     }
 
     static let english = AirDropAutoOffStrings(
-        title: "Turn AirDrop off when unused",
-        caption: "After 15 minutes without receiving anything, AirDrop stops receiving. Turn it back on from Control Center when you need it.",
-        notificationTitle: "AirDrop turned off",
-        notificationBody: "It went 15 minutes without receiving anything.")
+        title: "Return AirDrop to Contacts Only",
+        caption: "When AirDrop is open to everyone, 15 minutes without receiving anything take it back to Contacts Only. Your own devices and your contacts still find this Mac.",
+        notice: "AirDrop: Contacts Only",
+        notificationTitle: "AirDrop is back to Contacts Only",
+        notificationBody: "It was open to everyone for 15 minutes without receiving anything.")
 
     static let spanish = AirDropAutoOffStrings(
-        title: "Apagar AirDrop sin uso",
-        caption: "Tras 15 minutos sin recibir nada, AirDrop deja de recibir. Vuelve a activarlo desde el Centro de control cuando lo necesites.",
-        notificationTitle: "AirDrop apagado",
-        notificationBody: "Llevaba 15 minutos sin recibir nada.")
+        title: "Volver AirDrop a Solo contactos",
+        caption: "Si AirDrop está abierto a todos, tras 15 minutos sin recibir nada vuelve a Solo contactos. Tus dispositivos y tus contactos siguen encontrando este Mac.",
+        notice: "AirDrop: solo contactos",
+        notificationTitle: "AirDrop vuelve a Solo contactos",
+        notificationBody: "Llevaba 15 minutos abierto a todos sin recibir nada.")
 }
