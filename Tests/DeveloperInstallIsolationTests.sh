@@ -50,4 +50,26 @@ for DEV in 1 0; do
         [[ "$(cat "$install_test_dir/Applications/Vorssaint (Developer).app/content")" == original ]]
     fi
 done
+
+# An installed copy is signed again only when its signature no longer holds.
+for name in installed_signature_holds sign_installed_bundle; do
+    sed -n "/^$name() {\$/,/^}\$/p" build.sh
+done > "$install_test_dir/signing.zsh"
+source "$install_test_dir/signing.zsh"
+wait_for_install_metadata() { :; }
+resigned=()
+sign_bundle() { resigned+=("$1"); }
+signed_app="$install_test_dir/Signed.app"
+mkdir -p "$signed_app/Contents/MacOS" "$signed_app/Contents/Resources"
+cp /usr/bin/true "$signed_app/Contents/MacOS/Signed"
+print original > "$signed_app/Contents/Resources/content"
+plutil -create xml1 "$signed_app/Contents/Info.plist"
+plutil -insert CFBundleExecutable -string Signed "$signed_app/Contents/Info.plist"
+plutil -insert CFBundleIdentifier -string com.vorssaint.tests.signed "$signed_app/Contents/Info.plist"
+codesign --force --sign - "$signed_app" 2>/dev/null
+sign_installed_bundle "$signed_app"
+(( ${#resigned} == 0 ))
+print changed > "$signed_app/Contents/Resources/content"
+sign_installed_bundle "$signed_app"
+[[ "${resigned[*]}" == "$signed_app" ]]
 print 'DEVELOPER INSTALL ISOLATION TESTS OK'

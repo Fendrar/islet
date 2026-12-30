@@ -177,6 +177,13 @@ sign_finder_new_file_extension() {
     /usr/bin/codesign --verify --strict "$extension"
 }
 
+# The staged bundle is copied with its signature. While that still holds there
+# is nothing to sign again, and macOS sometimes refuses to write inside an app
+# that is already in /Applications ("Write permissions error").
+installed_signature_holds() {
+    /usr/bin/codesign --verify --deep --strict "$1" >/dev/null 2>&1
+}
+
 finalize_installed_bundle_after_child() {
     local bundle="$1"
     local helper="$bundle/Contents/Library/LaunchServices/$FAN_HELPER_ID"
@@ -186,6 +193,10 @@ finalize_installed_bundle_after_child() {
 
     echo "▸ Finalizing installed signature…"
     sleep 3
+    if installed_signature_holds "$bundle"; then
+        echo "✓ Signature ready: $bundle"
+        return 0
+    fi
     if [[ -n "$devid" ]]; then
         sign_finder_new_file_extension "$bundle" "$devid" 1
         [[ -f "$helper" ]] && codesign_with_timestamp_retry --force --strip-disallowed-xattrs \
@@ -1001,7 +1012,7 @@ sign_bundle() {
 sign_installed_bundle() {
     local bundle="$1"
     wait_for_install_metadata "$bundle"
-    sign_bundle "$bundle"
+    installed_signature_holds "$bundle" || sign_bundle "$bundle"
 }
 
 sign_bundle "$STAGE"
