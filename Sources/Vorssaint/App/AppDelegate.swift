@@ -421,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         PreciseVolumeRollerService.shared.stop()
         // The keyboards go back to their own keys with the app.
         KeyRemapService.shared.stop()
+        MixerUseTracker.shared.stop()
         AppVolumeMixer.shared.stopAll()
         FanControlService.restoreBeforeTerminationIfNeeded()
         // Restore a singular preferred-microphone override. An active

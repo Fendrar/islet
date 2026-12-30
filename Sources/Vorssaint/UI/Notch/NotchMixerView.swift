@@ -17,6 +17,8 @@ struct NotchMixerView: View {
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.mixerAppArrangement) private var arrangementValue = ""
     @AppStorage(DefaultsKey.mixerHideInactiveApps) private var hideInactiveApps = false
+    @ObservedObject private var use = MixerUseTracker.shared
+    @AppStorage(DefaultsKey.mixerSortsByUse) private var sortsByUse = true
     @State private var showingOptions = false
     @State private var editingVolumeID: String?
     @State private var draggingAppID: String?
@@ -33,9 +35,12 @@ struct NotchMixerView: View {
 
     private var arrangement: MixerAppArrangement { MixerAppArrangement(rawValue: arrangementValue) }
 
+    private var ordersByUse: Bool { NotchHomeSupport.isEnabled && sortsByUse }
+
     /// The same order and the same hidden rows as the panel's list.
     private var apps: [MixerApp] {
-        arrangement.ordered(mixer.apps, identity: { $0.persistenceID }).filter { app in
+        arrangement.ordered(mixer.apps, identity: { $0.persistenceID },
+                            priority: ordersByUse ? use.priority : nil).filter { app in
             MixerRoutingSupport.shouldShowApp(isPlaying: app.isPlaying, volume: app.volume,
                                               selectedOutputDeviceUID: app.selectedOutputDeviceUID,
                                               hideInactiveApps: hideInactiveApps)
@@ -71,7 +76,8 @@ struct NotchMixerView: View {
                             title: showingOptions ? l10n.s.menuClose : l10n.s.keepAwakeOptions,
                             selected: showingOptions, action: toggleOptions)
         })
-        .onAppear { mixer.refreshApps() }
+        .onAppear { mixer.refreshApps(); use.listAppeared() }
+        .onDisappear { use.listDisappeared() }
         // Escape closes the options before the island.
         .onChange(of: showingOptions) { _, showing in
             guard !preview else { return }
@@ -242,6 +248,7 @@ struct NotchMixerView: View {
                         canMove: { source, target in
                             ids.contains(source) && ids.contains(target)
                                 && arrangement.isPinned(source) == arrangement.isPinned(target)
+                                && (!ordersByUse || arrangement.isPinned(source))
                         },
                         move: { source, target, after in
                             updateArrangement { $0.move(source, to: target, after: after, visibleIDs: ids) }
@@ -258,7 +265,7 @@ struct NotchMixerView: View {
     }
 
     private func moveAction(for app: MixerApp, offset: Int, ids: [String]) -> (() -> Void)? {
-        guard let id = app.persistenceID,
+        guard let id = app.persistenceID, !ordersByUse || arrangement.isPinned(id),
               arrangement.neighbor(of: id, offset: offset, visibleIDs: ids) != nil else { return nil }
         return { updateArrangement { $0.move(id, offset: offset, visibleIDs: ids) } }
     }

@@ -324,6 +324,8 @@ if (( TEST )); then
         Sources/Vorssaint/Core/NotchMascotStrings.swift
         Sources/Vorssaint/Core/NotchHomeStrings.swift
         Sources/Vorssaint/Core/AirDropAutoOffStrings.swift
+        Sources/Vorssaint/Core/InputDefaultsStrings.swift
+        Sources/Vorssaint/Core/WindowSideSpaceStrings.swift
         Sources/Vorssaint/Services/Notch/NotchMascotSupport.swift
         Sources/Vorssaint/Services/CommandBar/CommandBarDropletMotion.swift
         Sources/Vorssaint/Services/Notch/NotchFileToolsSupport.swift
@@ -486,6 +488,8 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Clipboard/ClipboardHistoryWrite.swift
         Sources/Vorssaint/Services/Audio/AirPlayRouteManager.swift
         Sources/Vorssaint/Services/Audio/MixerRoutingSupport.swift
+        Sources/Vorssaint/Services/Audio/MixerUseSupport.swift
+        Sources/Vorssaint/Services/InputDefaultsSupport.swift
         Sources/Vorssaint/Services/Audio/MusicLaunchSupport.swift
         Sources/Vorssaint/Services/Bluetooth/BluetoothSleepSupport.swift
         Sources/Vorssaint/Services/Bluetooth/AirDropAutoOffSupport.swift
@@ -645,6 +649,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Metrics/TemperatureSensorSelector.swift
         Sources/Vorssaint/Services/Metrics/SustainedAlertGate.swift
         Sources/Vorssaint/Services/WindowLayout/WindowLayoutSupport.swift
+        Sources/Vorssaint/Services/WindowLayout/WindowSideSpaceSupport.swift
         Sources/Vorssaint/Services/WindowLayout/WindowStageManagerSupport.swift
         Sources/Vorssaint/Core/WindowStageManagerStrings.swift
         Sources/Vorssaint/Core/WindowEdgeSnapRestoreStrings.swift

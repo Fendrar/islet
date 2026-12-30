@@ -98,14 +98,14 @@ final class MouseButtonShortcutService: ObservableObject {
 
     func syncWithPreferences() {
         let defaults = UserDefaults.standard
-        let enabled = AppFeature.mouseButtonShortcuts.isAvailable
+        let enabled = AppFeature.mouseButtonShortcuts.isAvailable && !InputDefaultsSupport.isOn
             && defaults.bool(forKey: DefaultsKey.mouseButtonShortcutsEnabled)
         mappings = MouseButtonShortcutSupport.decode(
             defaults.dictionary(forKey: DefaultsKey.mouseButtonShortcuts) as? [String: String])
         wantsSideWheelEvents = enabled && (isCapturing
             || mappings[MouseButtonShortcutSupport.sideWheelLeftInput] != nil
             || mappings[MouseButtonShortcutSupport.sideWheelRightInput] != nil)
-        spacesButton = MouseButtonShortcutSupport.spacesGestureButton()
+        spacesButton = InputDefaultsSupport.isOn ? nil : MouseButtonShortcutSupport.spacesGestureButton()
         let canOwnTap = SessionActivitySupport.tapShouldRun(
             featureWanted: true,
             accessibilityGranted: AXIsProcessTrusted(),

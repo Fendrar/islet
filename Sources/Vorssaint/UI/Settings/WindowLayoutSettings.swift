@@ -10,6 +10,8 @@ struct WindowLayoutSettings: View {
     @ObservedObject private var service = WindowLayoutService.shared
     @ObservedObject private var maximizer = WindowMaximizer.shared
     @AppStorage(DefaultsKey.windowMaximizeEnabled) private var maximizeEnabled = false
+    @ObservedObject private var sideSpace = WindowSideSpaceService.shared
+    @AppStorage(DefaultsKey.windowSideSpaceLeading) private var sideSpaceLeading = WindowSideSpaceSupport.defaultLeading
     @ObservedObject private var pointerDisplay = PointerDisplayService.shared
     @AppStorage(DefaultsKey.pointerDisplayEnabled) private var pointerDisplayEnabled = false
     @AppStorage(DefaultsKey.panelUtilityWindowLayout) private var showInPanel = true
@@ -65,6 +67,8 @@ struct WindowLayoutSettings: View {
             if AppFeature.windowMaximizer.isAvailable {
                 windowMaximizerSection
             }
+
+            if WindowSideSpaceService.isAvailable { sideSpaceSection }
 
             if AppFeature.windowLayout.isAvailable || AppFeature.windowMaximizer.isAvailable {
                 Section {
@@ -254,6 +258,39 @@ struct WindowLayoutSettings: View {
             for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshSystemTilingState()
         }
+    }
+
+    @ViewBuilder private var sideSpaceSection: some View {
+        #if VORSSAINT_PERSONAL
+        let side = WindowSideSpaceStrings.localized(l10n.language)
+        Section(side.title) {
+            Text(side.caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            LabeledContent(side.leading) {
+                HStack(spacing: 6) {
+                    TextField(side.leading, value: Binding(
+                        get: { sideSpaceLeading },
+                        set: { sideSpaceLeading = WindowSideSpaceSupport.sanitizedLeading($0) }), format: .number.grouping(.never))
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 60)
+                    Text(verbatim: "px").foregroundStyle(.secondary)
+                    Stepper(side.leading, value: $sideSpaceLeading, in: WindowSideSpaceSupport.leadingRange, step: 5)
+                        .labelsHidden()
+                }
+            }
+            ShortcutPreferenceRow(role: .windowSideSpace,
+                                  additionalConflict: { service.shortcutConflictTitle($0) }) {
+                sideSpace.syncWithPreferences()
+            }
+            if sideSpace.shortcutRegistrationFailed {
+                Text(l10n.s.shortcutUnavailable)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        #endif
     }
 
     private var windowMaximizerSection: some View {

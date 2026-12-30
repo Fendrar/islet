@@ -54,7 +54,7 @@ final class MouseNavigationService: ObservableObject {
     }
 
     func syncWithPreferences() {
-        let wanted = AppFeature.mouseNavigation.isAvailable
+        let wanted = AppFeature.mouseNavigation.isAvailable && !InputDefaultsSupport.isOn
             && UserDefaults.standard.bool(forKey: DefaultsKey.mouseNavigationEnabled)
         if SessionActivitySupport.tapShouldRun(
             featureWanted: wanted,

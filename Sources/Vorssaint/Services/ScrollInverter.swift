@@ -96,7 +96,8 @@ final class ScrollInverter: ObservableObject {
         }
         let speedWanted = Self.scrollSpeedWanted
         if SessionActivitySupport.tapShouldRun(
-            featureWanted: direction.isEnabled || Self.linearScrollWanted || speedWanted,
+            featureWanted: !InputDefaultsSupport.isOn
+                && (direction.isEnabled || Self.linearScrollWanted || speedWanted),
             accessibilityGranted: Permissions.shared.accessibility,
             sessionIsActive: SessionActivity.shared.isActive
         ) {

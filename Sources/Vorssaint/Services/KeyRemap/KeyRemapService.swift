@@ -35,10 +35,12 @@ final class KeyRemapService {
         active = true
         let defaults = UserDefaults.standard
         KeyRemapSupport.migrate(defaults)
-        rules = KeyRemapSupport.rules(defaults)
+        // Normal mode leaves every key as printed: no rules, the same as an empty list.
+        let normal = InputDefaultsSupport.isOn
+        rules = normal ? [] : KeyRemapSupport.rules(defaults)
         applyMappings()
         watchKeyboards()
-        if defaults.object(forKey: KeyRemapSupport.optionFineStepsKey) as? Bool ?? true { startTap() } else { stopTap() }
+        if !normal, defaults.object(forKey: KeyRemapSupport.optionFineStepsKey) as? Bool ?? true { startTap() } else { stopTap() }
     }
 
     /// Quitting takes the swaps back out, so the keyboard is plain again.

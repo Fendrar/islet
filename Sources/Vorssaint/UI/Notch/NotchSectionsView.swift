@@ -12,6 +12,7 @@ import SwiftUI
 struct NotchSectionsView: View {
     @ObservedObject var service: NotchService
     @ObservedObject private var l10n = L10n.shared
+    @ObservedObject private var normalMode = InputDefaultsMode.shared
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var text: NotchStrings { FeatureStrings.notch(l10n.language) }
@@ -133,8 +134,10 @@ struct NotchSectionsView: View {
         let highlighted = service.highlightedExtra == extra
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let title = NotchExploreSupport.title(extra, language: l10n.language)
+        let on = extra == .action(.normalMode) && normalMode.isOn
         return Button { service.openExploreTile(.extra(extra)) } label: {
-            NotchTileFace(symbol: NotchExploreSupport.symbol(extra), tint: NotchExploreSupport.tint(extra), title: title)
+            NotchTileFace(symbol: NotchExploreSupport.symbol(extra), tint: NotchExploreSupport.tint(extra), title: title,
+                          current: on)
                 .frame(maxWidth: .infinity)
                 .frame(height: NotchLayout.sectionTileHeight)
                 .modifier(NotchControlSurface(cornerRadius: 16, selected: highlighted))
@@ -145,6 +148,7 @@ struct NotchSectionsView: View {
         }
         .buttonStyle(NotchButtonStyle(cornerRadius: 16, lifts: false))
         .accessibilityLabel(title)
+        .accessibilityAddTraits(on ? .isSelected : [])
         .help(title)
     }
 

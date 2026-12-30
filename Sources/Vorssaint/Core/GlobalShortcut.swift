@@ -183,6 +183,9 @@ struct GlobalShortcut: Equatable, Hashable {
     // free control-option-command layer.
     static let pointerNextDisplayDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_Z),
                                                           modifiers: [.control, .option, .command])
+    // Personal build. 2 for the 215 points it leaves free, on the same layer.
+    static let windowSideSpaceDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_2),
+                                                       modifiers: [.control, .option, .command])
     // Quick tools. Paste plain follows the universal "Paste and Match Style"
     // combination; the others use the free ⌃⌥⌘ letters.
     static let pastePlainDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_V),
@@ -772,6 +775,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     case keyboardBrightnessIncrease
     case pointerNextDisplay
     case notch
+    #if VORSSAINT_PERSONAL
+    case windowSideSpace
+    #endif
 
     var id: String { storageKey }
 
@@ -813,6 +819,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessIncrease: return DefaultsKey.keyboardBrightnessIncreaseShortcut
         case .pointerNextDisplay: return DefaultsKey.pointerDisplayShortcut
         case .notch: return DefaultsKey.notchShortcut
+        #if VORSSAINT_PERSONAL
+        case .windowSideSpace: return DefaultsKey.windowSideSpaceShortcut
+        #endif
         }
     }
 
@@ -854,6 +863,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessIncrease: return .keyboardBrightnessIncreaseDefault
         case .pointerNextDisplay: return .pointerNextDisplayDefault
         case .notch: return .notchDefault
+        #if VORSSAINT_PERSONAL
+        case .windowSideSpace: return .windowSideSpaceDefault
+        #endif
         }
     }
 
@@ -863,7 +875,12 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
 
     static let clearedShortcutStorageValue = "none"
 
-    var supportsClearing: Bool { self == .keepAwake || self == .snippetLibrary }
+    var supportsClearing: Bool {
+        #if VORSSAINT_PERSONAL
+        if self == .windowSideSpace { return true }
+        #endif
+        return self == .keepAwake || self == .snippetLibrary
+    }
 
     func assignedShortcut(storedValue: (String) -> String? = { UserDefaults.standard.string(forKey: $0) })
         -> GlobalShortcut? {
@@ -944,6 +961,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
             return FeatureStrings.brightness(L10n.shared.language).keyboardBrightnessIncrease
         case .pointerNextDisplay: return PointerDisplayStrings.localized(L10n.shared.language).title
         case .notch: return FeatureStrings.notch(L10n.shared.language).title
+        #if VORSSAINT_PERSONAL
+        case .windowSideSpace: return WindowSideSpaceStrings.localized(L10n.shared.language).title
+        #endif
         }
     }
 
@@ -1010,6 +1030,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
             return [DefaultsKey.keyboardBrightnessShortcutsEnabled]
         case .pointerNextDisplay: return [DefaultsKey.pointerDisplayEnabled]
         case .notch: return [DefaultsKey.notchEnabled, DefaultsKey.notchShortcutEnabled]
+        #if VORSSAINT_PERSONAL
+        case .windowSideSpace: return []
+        #endif
         }
     }
 
@@ -1044,6 +1067,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keyboardBrightnessDecrease, .keyboardBrightnessIncrease: return .brightness
         case .pointerNextDisplay: return .windowLayout
         case .notch: return .notch
+        #if VORSSAINT_PERSONAL
+        case .windowSideSpace: return .windowMaximizer
+        #endif
         }
     }
 

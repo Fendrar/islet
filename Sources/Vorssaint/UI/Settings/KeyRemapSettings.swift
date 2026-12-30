@@ -12,12 +12,24 @@ struct KeyRemapSettingsSection: View {
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(KeyRemapSupport.rulesKey) private var storedRules = ""
     @AppStorage(KeyRemapSupport.optionFineStepsKey) private var fineSteps = true
+    @ObservedObject private var normalMode = InputDefaultsMode.shared
     @State private var karabinerRunning = false
     private var text: KeyRemapStrings { .localized(l10n.language) }
 
     private var rules: [Rule] { KeyRemapSupport.decode(storedRules) }
 
     var body: some View {
+        let normal = InputDefaultsStrings.localized(l10n.language)
+        Section {
+            Toggle(isOn: Binding(get: { normalMode.isOn }, set: normalMode.set)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(normal.title)
+                    Text(normal.caption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
         Section {
             if rules.isEmpty {
                 Text(text.empty)

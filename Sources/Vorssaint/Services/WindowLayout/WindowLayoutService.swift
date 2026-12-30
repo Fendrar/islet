@@ -355,6 +355,39 @@ final class WindowLayoutService: ObservableObject {
                               sideRepeatCyclesThirds: sideRepeatCyclesThirds)
     }
 
+    /// Personal build: fits the front window beside a strip left free at the
+    /// left edge, or takes it back to the frame it had before. A window that
+    /// was already there when Islet opened has no earlier frame, and fills
+    /// the display instead.
+    @discardableResult
+    func toggleSideSpace(leading: Int) -> WindowLayoutResult {
+        guard AXIsProcessTrusted() else { return finish(.failure(.missingAccessibility)) }
+        guard let target = focusedTarget(for: .leftHalf) else { return finish(.failure(.noWindow)) }
+        pruneWindowState(keeping: target.key)
+        guard let screen = bestScreen(for: target.frame, screens: NSScreen.screens) else {
+            return finish(.failure(.failed))
+        }
+        let visibleFrame = screen.windowLayoutVisibleFrame
+        let rect = WindowSideSpaceSupport.rect(in: visibleFrame, leading: leading)
+        let frame = axFrame(fromAppKit: rect)
+        lastActions.removeValue(forKey: target.key)
+        if target.frame.isClose(to: frame, tolerance: frameTolerance) {
+            let previous = frameHistory.popPrevious(for: target.key, current: target.frame)
+                ?? axFrame(fromAppKit: visibleFrame)
+            return finish(setFrame(previous, on: target.window, windowKey: target.key)
+                ? .success(restored: true) : .failure(.failed))
+        }
+        frameHistory.record(target.frame, for: target.key)
+        // Anchored as a left half is: a window that cannot take the exact
+        // width still starts where the strip ends.
+        if setFrame(frame, targetRect: rect, screenVisibleFrame: visibleFrame, action: .leftHalf,
+                    on: target.window, windowKey: target.key) {
+            return finish(.success(restored: false))
+        }
+        frameHistory.discardLatest(for: target.key)
+        return finish(.failure(.failed))
+    }
+
     /// Applies a pointer-selected snap target to one exact external window.
     /// Dock Preview resolves the target from the drop location; the frame still
     /// goes through the same settling and recovery path as every Window Layout

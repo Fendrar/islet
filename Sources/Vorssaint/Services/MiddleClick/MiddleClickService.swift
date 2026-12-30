@@ -103,7 +103,7 @@ final class MiddleClickService: ObservableObject {
 
     func syncWithPreferences() {
         let defaults = UserDefaults.standard
-        let enabled = AppFeature.middleClick.isAvailable
+        let enabled = AppFeature.middleClick.isAvailable && !InputDefaultsSupport.isOn
             && defaults.bool(forKey: DefaultsKey.middleClickEnabled)
         let tap = enabled ? Defaults.sanitizedMiddleClickTapFingers(
             defaults.integer(forKey: DefaultsKey.middleClickTapFingers)) : 0

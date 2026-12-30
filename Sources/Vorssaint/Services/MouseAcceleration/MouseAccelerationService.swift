@@ -44,7 +44,7 @@ final class MouseAccelerationService {
     }
 
     private var featureWanted: Bool {
-        AppFeature.mouseAcceleration.isAvailable
+        AppFeature.mouseAcceleration.isAvailable && !InputDefaultsSupport.isOn
             && defaults.bool(forKey: DefaultsKey.mouseAccelerationDisabled)
     }
 

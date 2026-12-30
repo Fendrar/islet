@@ -83,7 +83,7 @@ final class SmoothScrollService: ObservableObject {
 
     /// Applies the persisted preference; safe to call repeatedly.
     func syncWithPreferences() {
-        let wanted = AppFeature.smoothScroll.isAvailable
+        let wanted = AppFeature.smoothScroll.isAvailable && !InputDefaultsSupport.isOn
             && UserDefaults.standard.bool(forKey: DefaultsKey.smoothScrollEnabled)
         if SessionActivitySupport.tapShouldRun(featureWanted: wanted,
                                                accessibilityGranted: AXIsProcessTrusted(),

@@ -29,7 +29,7 @@ final class MouseModifierClickService {
     func syncWithPreferences() {
         preferences = MouseModifierClickSupport.preferences()
         let shouldRun = SessionActivitySupport.tapShouldRun(
-            featureWanted: MouseModifierClickSupport.isEnabled(),
+            featureWanted: MouseModifierClickSupport.isEnabled() && !InputDefaultsSupport.isOn,
             accessibilityGranted: AXIsProcessTrusted(),
             sessionIsActive: SessionActivity.shared.isActive)
         guard shouldRun else {

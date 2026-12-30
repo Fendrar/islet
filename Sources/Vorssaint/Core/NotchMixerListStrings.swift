@@ -14,6 +14,8 @@ struct NotchMixerListStrings {
     let muteAllHelp: String
     let resetAll: String
     let resetAllHelp: String
+    let sortByUse: String
+    let sortByUseCaption: String
 
     static func localized(_ language: AppLanguage) -> NotchMixerListStrings {
         language == .es ? spanish : english
@@ -30,7 +32,9 @@ struct NotchMixerListStrings {
         unmuteAll: "Unmute all",
         muteAllHelp: "Silences every app in the list; each keeps its level for later",
         resetAll: "Reset",
-        resetAllHelp: "Every app back to 100% and sounding")
+        resetAllHelp: "Every app back to 100% and sounding",
+        sortByUse: "Sort apps by use",
+        sortByUseCaption: "The app in front first, then the ones sounding, then the ones you use most. Pinned apps stay on top.")
 
     static let spanish = NotchMixerListStrings(
         macTitle: "Mac",
@@ -43,5 +47,7 @@ struct NotchMixerListStrings {
         unmuteAll: "Activar todo",
         muteAllHelp: "Silencia todas las apps de la lista; cada una guarda su nivel para después",
         resetAll: "Restablecer",
-        resetAllHelp: "Todas las apps al 100 % y con sonido")
+        resetAllHelp: "Todas las apps al 100 % y con sonido",
+        sortByUse: "Ordenar las apps por uso",
+        sortByUseCaption: "Primero la app que tienes delante, luego las que suenan y después las que más usas. Las fijadas siguen arriba.")
 }

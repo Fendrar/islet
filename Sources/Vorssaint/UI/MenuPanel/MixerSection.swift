@@ -21,6 +21,8 @@ struct MixerSection: View {
     private var arrangementValue = ""
     @AppStorage(DefaultsKey.mixerHideInactiveApps)
     private var hideInactiveApps = false
+    @ObservedObject private var use = MixerUseTracker.shared
+    @AppStorage(DefaultsKey.mixerSortsByUse) private var sortsByUse = true
     @State private var optionsExpanded = false
     @State private var normalSliderTint = Color(nsColor: .controlAccentColor)
     @State private var accentRevision = 0
@@ -53,7 +55,8 @@ struct MixerSection: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("NSSystemColorsDidChangeNotification"))) { _ in
             refreshSliderTint()
         }
-        .onAppear { mixer.refreshApps() }
+        .onAppear { mixer.refreshApps(); use.listAppeared() }
+        .onDisappear { use.listDisappeared() }
     }
 
     private var mixerControls: some View {
@@ -404,8 +407,11 @@ struct MixerSection: View {
 
     private var arrangement: MixerAppArrangement { MixerAppArrangement(rawValue: arrangementValue) }
 
+    private var ordersByUse: Bool { NotchHomeSupport.isEnabled && sortsByUse }
+
     private var visibleApps: [MixerApp] {
-        arrangement.ordered(mixer.apps, identity: { $0.persistenceID }).filter { app in
+        arrangement.ordered(mixer.apps, identity: { $0.persistenceID },
+                            priority: ordersByUse ? use.priority : nil).filter { app in
             MixerRoutingSupport.shouldShowApp(isPlaying: app.isPlaying,
                                               volume: app.volume,
                                               selectedOutputDeviceUID: app.selectedOutputDeviceUID,
@@ -474,6 +480,7 @@ struct MixerSection: View {
                         let ids = visibleApps.compactMap(\.persistenceID)
                         return ids.contains(source) && ids.contains(target)
                             && arrangement.isPinned(source) == arrangement.isPinned(target)
+                            && (!ordersByUse || arrangement.isPinned(source))
                     },
                     move: { source, target, after in
                         updateArrangement {
@@ -492,7 +499,7 @@ struct MixerSection: View {
 
     private func moveAction(for app: MixerApp, offset: Int) -> (() -> Void)? {
         let ids = visibleApps.compactMap(\.persistenceID)
-        guard let id = app.persistenceID,
+        guard let id = app.persistenceID, !ordersByUse || arrangement.isPinned(id),
               arrangement.neighbor(of: id, offset: offset, visibleIDs: ids) != nil else { return nil }
         return {
             updateArrangement {
@@ -556,11 +563,15 @@ struct MixerOptionsControls: View {
     private var headphonesDisconnectVolumePercent = Defaults.defaultMixerHeadphonesDisconnectVolumePercent
     @AppStorage(DefaultsKey.preciseVolumeRollerEnabled)
     private var preciseVolumeRollerEnabled = false
+    @AppStorage(DefaultsKey.mixerSortsByUse) private var sortsByUse = true
     @State private var showListChooser = false
     var includeSharedAudioFeatures = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if AppVolumeMixer.isSupported, NotchHomeSupport.isEnabled {
+                sortByUseToggle
+            }
             if AppVolumeMixer.isSupported {
                 inactiveAppsVisibilityToggle
             }
@@ -584,6 +595,20 @@ struct MixerOptionsControls: View {
             .foregroundStyle(.secondary)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var sortByUseToggle: some View {
+        let text = NotchMixerListStrings.localized(l10n.language)
+        return VStack(alignment: .leading, spacing: 3) {
+            Toggle(text.sortByUse, isOn: $sortsByUse)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 11.5, weight: .medium))
+                .onChange(of: sortsByUse) { _, _ in MixerUseTracker.shared.syncWithPreferences() }
+            Text(text.sortByUseCaption)
+                .font(.system(size: 9.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var headphoneDisconnectProtectionToggle: some View {

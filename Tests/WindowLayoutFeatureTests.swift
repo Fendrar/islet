@@ -1126,6 +1126,21 @@ enum WindowLayoutFeatureTests {
                                                              frames: verticalDisplays,
                                                              movingForward: true) == 1,
                "window layout orders stacked displays by their vertical origin")
+        let builtIn = CGRect(x: 0, y: 0, width: 1710, height: 1073)
+        suite.expect(WindowSideSpaceSupport.rect(in: builtIn, leading: WindowSideSpaceSupport.defaultLeading)
+                == CGRect(x: 215, y: 0, width: 1495, height: 1073),
+               "the personal window button leaves 215 points at the left and reaches the right edge")
+        suite.expect(WindowSideSpaceSupport.rect(in: CGRect(x: -1920, y: 40, width: 1920, height: 1040), leading: 300)
+                == CGRect(x: -1620, y: 40, width: 1620, height: 1040),
+               "on another display it counts from that display's own edge")
+        suite.expect(WindowSideSpaceSupport.rect(in: CGRect(x: 0, y: 0, width: 600, height: 400), leading: 215).width == 480
+                && WindowSideSpaceSupport.rect(in: builtIn, leading: -20) == builtIn,
+               "a narrow display keeps a usable window, and a wrong value leaves no strip")
+        let usedCombinations = GlobalShortcutRole.allCases.map(\.defaultShortcut)
+            + WindowLayoutAction.allCases.compactMap { Defaults.registeredDefaults[$0.shortcutKey] as? String }
+                .compactMap(GlobalShortcut.init(storageValue:))
+        suite.expect(!usedCombinations.contains(.windowSideSpaceDefault),
+               "the window button's shortcut is no other feature's")
         suite.expect(GlobalShortcutRole.pointerNextDisplay.storageKey == DefaultsKey.pointerDisplayShortcut
                 && GlobalShortcutRole.pointerNextDisplay.defaultShortcut == .pointerNextDisplayDefault
                 && GlobalShortcutRole.pointerNextDisplay.requiredEnableKeys == [DefaultsKey.pointerDisplayEnabled]

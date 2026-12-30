@@ -262,7 +262,10 @@ final class FeatureRuntime: ObservableObject {
         },
         .dockPreview: { DockPreviewService.shared.syncWithPreferences() },
         .dockClick: { DockClickService.shared.syncWithPreferences() },
-        .windowMaximizer: { WindowMaximizer.shared.syncWithPreferences() },
+        .windowMaximizer: {
+            WindowMaximizer.shared.syncWithPreferences()
+            WindowSideSpaceService.shared.syncWithPreferences()
+        },
         .windowLayout: {
             WindowUseTracker.shared.syncWithFeatures()
             WindowLayoutService.shared.syncWithPreferences()
@@ -319,6 +322,7 @@ final class FeatureRuntime: ObservableObject {
             PreciseVolumeRollerService.shared.syncWithPreferences()
             AppVolumeMixer.shared.syncWithPreferences()
             AudioInputDeviceManager.shared.syncWithPreferences()
+            MixerUseTracker.shared.syncWithPreferences()
         },
         .soundOutputSwitcher: {
             AppVolumeMixer.shared.syncWithPreferences()

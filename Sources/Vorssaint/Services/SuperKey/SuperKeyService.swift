@@ -163,7 +163,7 @@ final class SuperKeyService: ObservableObject {
         }
         self.modifiers = modifiers
         self.source = source
-        let enabled = AppFeature.superKey.isAvailable
+        let enabled = AppFeature.superKey.isAvailable && !InputDefaultsSupport.isOn
             && defaults.bool(forKey: DefaultsKey.superKeyEnabled)
             && SessionActivity.shared.isActive
         syncExceptionMonitoring(enabled: enabled && AXIsProcessTrusted())

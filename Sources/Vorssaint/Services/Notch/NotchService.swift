@@ -2093,6 +2093,16 @@ final class NotchService: ObservableObject {
             open(.controls, appPanel: true)
             MenuPanelFocus.shared.showAlone(.utilities, utility: id)
             appPanelFromExplore = true
+        case .action(let action):
+            // Closed first: the window goes back in front, and the island is
+            // free to say what the button did.
+            collapse()
+            DispatchQueue.main.async {
+                switch action {
+                case .fitWindow: WindowSideSpaceService.shared.perform()
+                case .normalMode: InputDefaultsMode.shared.toggle()
+                }
+            }
         case .settings: openSettings()
         }
     }
@@ -3038,6 +3048,13 @@ final class NotchService: ObservableObject {
         return show(NotchNotice(event: .microphone, title: "",
                                 detail: muted ? text.micMutedHUD : text.micUnmutedHUD,
                                 symbol: muted ? "mic.slash.fill" : "mic.fill", mascot: muted ? .hush : .perk))
+    }
+
+    /// A word on one of Islet's own buttons, drawn as the input source is.
+    @discardableResult
+    func showIsletNotice(_ message: String, symbol: String) -> Bool {
+        guard noticeCanPresent else { return false }
+        return show(NotchNotice(event: .inputSource, title: "", detail: message, symbol: symbol))
     }
 
     /// A partial result is confirmed by the floating panel alone, so the

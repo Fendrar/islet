@@ -270,6 +270,7 @@ enum SettingsDirectory {
         let tintedBattery = batteryRest && state.on(DefaultsKey.notchLowBatteryTint)
         let glassClarity = NotchHomeStrings.localized(language).glassClarity
         let airDropOff = AirDropAutoOffStrings.localized(language).title
+        let sideSpace = WindowSideSpaceStrings.localized(language)
         let showsGlassClarity = NotchHomeSupport.isEnabled && state.on(DefaultsKey.notchLiquidGlassEnabled)
         let islandTerms: [SettingsSearchTerms] = [
             .init([notchEditor.layout, notch.size, notch.translucentBackground, notch.showOutline], notch: .layout),
@@ -501,7 +502,8 @@ enum SettingsDirectory {
                                                          FeatureStrings.windowLayoutIgnoredApps(language).listTitle]),
                                         (.windowMaximizer,
                                          [s.windowMaximizeName,
-                                          FeatureStrings.windowMaximizerExclusions(language).listTitle]),
+                                          FeatureStrings.windowMaximizerExclusions(language).listTitle]
+                                            + (NotchHomeSupport.isEnabled ? [sideSpace.title, sideSpace.leading] : [])),
                                       ]),
                 SettingsDirectoryItem(page: .autoQuit, title: s.autoQuitName, icon: "xmark.rectangle",
                                       keywords: [s.autoQuitEnable,
@@ -657,7 +659,9 @@ enum SettingsDirectory {
                                                  FeatureStrings.radialMenu(language).mouseTriggerRequirement]),
             ]),
             (categories.app, [
-                SettingsDirectoryItem(page: .shortcuts, title: s.shortcutsPageTitle, icon: "command"),
+                SettingsDirectoryItem(page: .shortcuts, title: s.shortcutsPageTitle, icon: "command",
+                                      keywords: NotchHomeSupport.isEnabled
+                                        ? [InputDefaultsStrings.localized(language).title] : []),
                 SettingsDirectoryItem(page: .advanced, title: s.tabAdvanced, icon: "wrench.and.screwdriver"),
                 SettingsDirectoryItem(page: .about, title: s.tabAbout, icon: "info.circle",
                                       keywords: [s.reviewIntro, s.reviewHighlights]),

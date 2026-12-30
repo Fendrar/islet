@@ -10,9 +10,12 @@ Hasta 2026.12.10 la app se compilaba como «Vorssaint Personal»; desde 2026.12.
 - Herramientas multimedia: una herramienta PDF reduce un PDF remuestreando sus imágenes, en los tres niveles de compresión, sin tocar el texto ni los enlaces. No acepta PDF bloqueados y no guarda una copia que no ocupe menos. Optimizar multimedia, en la isla, también acepta un PDF.
 - Ajustes › Energía: un interruptor apaga la recepción de AirDrop tras 15 minutos sin usarla.
 - Ajustes › Acerca de muestra la versión de Islet y la de Vorssaint en la que se basa.
+- Modo normal, un botón en Explorar y en Ajustes › Atajos: el teclado y el mouse funcionan por un rato como en cualquier Mac, y al apagarlo o reabrir Islet vuelven tus ajustes.
+- Ajustar ventana, un botón en Explorar y el atajo ⌃⌥⌘2: la ventana de delante deja 215 px libres a la izquierda y llega hasta el borde derecho. Otra vez, y vuelve a como estaba. El espacio y el atajo se cambian en Ajustes.
 
 ### Cambios
 - La tarjeta de memoria de la isla muestra el tipo de memoria elegido en el monitor, como el panel y el detalle que abre.
+- Las apps del mezclador se ordenan por uso: la que tienes delante, las que suenan y las que más usas, con las fijadas siempre arriba. Se apaga en las opciones del mezclador.
 
 ## 2026.12.20
 

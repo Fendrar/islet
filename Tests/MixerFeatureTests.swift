@@ -1318,6 +1318,48 @@ enum MixerFeatureTests {
             suite.expect(!SettingsBackupSupport.valueLooksRight(DefaultsKey.mixerAppArrangement, ["invalid"]),
                    "backup rejects an arrangement with the wrong storage type")
         }
+        do {
+            // The personal build's order by use.
+            let rows = ["app.a", "app.b", "app.c", "app.d", "app.e"]
+            var priority = MixerAppPriority(front: "app.d", playing: ["app.c"], scores: ["app.e": 9, "app.b": 2])
+            var layout = MixerAppArrangement()
+            func order() -> [String] { layout.ordered(rows, identity: { $0 }, priority: priority) }
+            suite.expect(order() == ["app.d", "app.c", "app.e", "app.b", "app.a"],
+                   "the app in front leads, then the ones sounding, then the most used, then by name")
+            priority.playing = ["app.a", "app.b", "app.d"]
+            suite.expect(order() == ["app.d", "app.b", "app.a", "app.e", "app.c"],
+                   "apps sounding are sorted by use among themselves")
+            layout.togglePin("app.c")
+            suite.expect(order().first == "app.c", "a pinned app stays above the one in front")
+            layout.move("app.e", to: "app.a", after: false, visibleIDs: rows)
+            suite.expect(order() == ["app.c", "app.d", "app.b", "app.a", "app.e"],
+                   "an order set by hand waits while apps are sorted by use")
+            suite.expect(layout.ordered(rows, identity: { $0 }) == ["app.c", "app.e", "app.a", "app.b", "app.d"],
+                   "and comes back when they are not")
+            priority = MixerAppPriority()
+            layout = MixerAppArrangement()
+            suite.expect(order() == rows, "with nothing known the rows stay by name")
+
+            let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+            var scores = MixerUseScores()
+            suite.expect(!scores.credit("app.a", seconds: 1, now: start) && scores.entries.isEmpty,
+                   "an app only passed by is not used")
+            scores.credit("app.a", seconds: 600, now: start)
+            scores.credit("app.a", seconds: 300, now: start)
+            suite.expect(scores.score("app.a", now: start) == 15, "use adds up in minutes")
+            let later = start.addingTimeInterval(MixerUseScores.halfLife)
+            suite.expect(abs(scores.score("app.a", now: later) - 7.5) < 0.0001, "and halves every three days")
+            scores.credit("app.b", seconds: 24 * 60 * 60, now: later)
+            suite.expect(scores.score("app.b", now: later) == 120, "one stretch counts two hours at most")
+            suite.expect(MixerUseScores(scores.entries) == scores
+                   && MixerUseScores(["app.x": [1], "app.y": [.nan, 0]]).entries.isEmpty,
+                   "scores survive being stored, and broken ones are dropped")
+            for index in 0..<(MixerUseScores.maximumCount + 5) {
+                scores.credit("many.\(index)", seconds: 60, now: later)
+            }
+            suite.expect(scores.entries.count == MixerUseScores.maximumCount && scores.entries["app.b"] != nil,
+                   "the list keeps the apps used most")
+        }
 
         suite.expect(MixerRoutingSupport.displayOrderedBefore(name: "Music", id: "com.apple.Music",
                                                         otherName: "Safari", otherID: "com.apple.Safari"),

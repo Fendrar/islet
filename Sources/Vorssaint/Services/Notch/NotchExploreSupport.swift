@@ -9,7 +9,13 @@ import SwiftUI
 enum NotchExploreExtra: Hashable {
     case utility(String)
     case panel(PanelSectionID)
+    case action(NotchExploreAction)
     case settings
+}
+
+/// Personal build: a tile that does one thing at once and opens no page.
+enum NotchExploreAction: String, CaseIterable {
+    case fitWindow, normalMode
 }
 
 /// Any tile of Explore: one of the island's pages, or another tile.
@@ -22,6 +28,7 @@ enum NotchExploreTile: Hashable {
         case .module(let module): return "module." + module.rawValue
         case .extra(.utility(let id)): return "utility." + id
         case .extra(.panel(let section)): return "panel." + section.rawValue
+        case .extra(.action(let action)): return "action." + action.rawValue
         case .extra(.settings): return "settings"
         }
     }
@@ -143,7 +150,10 @@ enum NotchExploreSupport {
         let folder: [NotchExploreExtra] = tools.isEmpty ? [] : [.panel(.utilities)]
         let sections = [PanelSectionID.toggles, .keepAwake, .wallpaper]
             .filter(PanelLayout.isVisibleInPanel).map { NotchExploreExtra.panel($0) }
-        return folder + sections + [.settings]
+        let actions = NotchExploreAction.allCases.filter { action in
+            action != .fitWindow || AppFeature.windowMaximizer.isAvailable(in: defaults)
+        }.map { NotchExploreExtra.action($0) }
+        return folder + sections + actions + [.settings]
     }
 
     /// Utilities that act at once instead of opening a page.
@@ -156,6 +166,8 @@ enum NotchExploreSupport {
             if id == "cleaning" { return s.cleaningMenuItem }
             return utility(id)?.feature.hubTitle(s, hub: FeatureStrings.hub(language), language: language) ?? id
         case .panel(let section): return section.title(s)
+        case .action(.fitWindow): return WindowSideSpaceStrings.localized(language).title
+        case .action(.normalMode): return InputDefaultsStrings.localized(language).title
         case .settings: return s.menuSettings
         }
     }
@@ -164,6 +176,8 @@ enum NotchExploreSupport {
         switch extra {
         case .utility(let id): return utility(id)?.symbol ?? "wrench.and.screwdriver"
         case .panel(let section): return section.symbolName
+        case .action(.fitWindow): return "rectangle.righthalf.inset.filled"
+        case .action(.normalMode): return "arrow.uturn.backward"
         case .settings: return "gearshape"
         }
     }
@@ -172,6 +186,7 @@ enum NotchExploreSupport {
         switch extra {
         case .utility(let id): return utility(id)?.tint ?? .gray
         case .panel(let section): return section == .utilities ? .indigo : .orange
+        case .action(let action): return action == .fitWindow ? .cyan : .mint
         case .settings: return .gray
         }
     }

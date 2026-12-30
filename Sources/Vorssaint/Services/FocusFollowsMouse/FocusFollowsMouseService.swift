@@ -45,7 +45,7 @@ final class FocusFollowsMouseService {
     }
 
     func syncWithPreferences() {
-        let wanted = AppFeature.focusFollowsMouse.isAvailable
+        let wanted = AppFeature.focusFollowsMouse.isAvailable && !InputDefaultsSupport.isOn
             && UserDefaults.standard.bool(forKey: DefaultsKey.focusFollowsMouseEnabled)
         if SessionActivitySupport.tapShouldRun(
             featureWanted: wanted,

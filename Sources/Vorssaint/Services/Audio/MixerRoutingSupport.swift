@@ -1210,11 +1210,14 @@ struct MixerAppArrangement: Codable, Equatable {
         id.map { pinned.contains($0) } ?? false
     }
 
-    func ordered<T>(_ items: [T], identity: (T) -> String?) -> [T] {
+    /// With a priority (personal build), only the pinned apps keep the order
+    /// they were given by hand; the rest follow it.
+    func ordered<T>(_ items: [T], identity: (T) -> String?, priority: MixerAppPriority? = nil) -> [T] {
         let ranks = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
         return items.enumerated().sorted { lhs, rhs in
             let left = identity(lhs.element), right = identity(rhs.element)
             if isPinned(left) != isPinned(right) { return isPinned(left) }
+            if let priority, !isPinned(left) { return priority.precedes(left, right) ?? (lhs.offset < rhs.offset) }
             let leftRank = left.flatMap { ranks[$0] } ?? Int.max
             let rightRank = right.flatMap { ranks[$0] } ?? Int.max
             return leftRank == rightRank ? lhs.offset < rhs.offset : leftRank < rightRank
