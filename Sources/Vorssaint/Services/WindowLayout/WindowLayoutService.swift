@@ -92,6 +92,8 @@ final class WindowLayoutService: ObservableObject {
     private var edgeSnapPreviewGeneration = 0
     private var assistiveModeSuspensions: [CGWindowID: EnhancedUserInterfaceSuspension] = [:]
     private var settleTimers: [CGWindowID: Timer] = [:]
+    /// Windows on their way to the place the personal build's button gives them.
+    private var glides: [CGWindowID: WindowGlide] = [:]
     private var gestureAssistiveMode: EnhancedUserInterfaceSuspension?
     private var ignoredAppsActivationObserver: NSObjectProtocol?
     /// Stamped on the press this service gives back to the system so none of
@@ -212,6 +214,8 @@ final class WindowLayoutService: ObservableObject {
         }
         for timer in settleTimers.values { timer.invalidate() }
         settleTimers.removeAll()
+        for glide in glides.values { glide.cancel() }
+        glides.removeAll()
         let suspensions = assistiveModeSuspensions.values
         assistiveModeSuspensions.removeAll()
         // With the grant already revoked there is no safe way to touch the
@@ -379,18 +383,52 @@ final class WindowLayoutService: ObservableObject {
         if target.frame.isClose(to: frame, tolerance: frameTolerance) {
             let previous = frameHistory.popPrevious(for: target.key, current: target.frame)
                 ?? axFrame(fromAppKit: visibleFrame)
-            return finish(setFrame(previous, on: target.window, windowKey: target.key)
-                ? .success(restored: true) : .failure(.failed))
+            return glide(target, to: previous, restoring: true) { [self] in
+                setFrame(previous, targetRect: appKitFrame(fromAX: previous),
+                         screenVisibleFrame: bestScreen(for: previous)?.visibleFrame ?? appKitFrame(fromAX: previous),
+                         action: .restore, on: target.window, windowKey: target.key, original: target.frame)
+            }
         }
         frameHistory.record(target.frame, for: target.key)
-        // Anchored as a left half is: a window that cannot take the exact
-        // width still starts where the strip ends.
-        if setFrame(frame, targetRect: rect, screenVisibleFrame: visibleFrame, action: .leftHalf,
-                    on: target.window, windowKey: target.key) {
-            return finish(.success(restored: false))
+        return glide(target, to: frame, restoring: false) { [self] in
+            // Anchored as a left half is: a window that cannot take the exact
+            // width still starts where the strip ends.
+            let placed = setFrame(frame, targetRect: rect, screenVisibleFrame: visibleFrame, action: .leftHalf,
+                                  on: target.window, windowKey: target.key, original: target.frame)
+            if !placed { frameHistory.discardLatest(for: target.key) }
+            return placed
         }
-        frameHistory.discardLatest(for: target.key)
-        return finish(.failure(.failed))
+    }
+
+    /// Takes a window to its new frame in small steps, then hands it to the
+    /// usual placement, which settles whatever its app did not take exactly.
+    /// With Reduce Motion it is placed at once.
+    private func glide(_ target: WindowLayoutTarget, to frame: WindowLayoutFrame, restoring: Bool,
+                       place: @escaping () -> Bool) -> WindowLayoutResult {
+        let windowID = target.key.windowID
+        let arrive = { [weak self] () -> WindowLayoutResult in
+            self?.glides[windowID] = nil
+            let result = place() ? WindowLayoutResult.success(restored: restoring) : .failure(.failed)
+            return self?.finish(result) ?? result
+        }
+        // A press halfway through the last glide turns round from there.
+        cancelSettle(for: windowID)
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let start = self.frame(of: target.window), start != frame,
+              let screen = bestScreen(for: frame) else { return arrive() }
+        assistiveModeSuspensions.removeValue(forKey: windowID)?.resume()
+        assistiveModeSuspensions[windowID] = EnhancedUserInterfaceSuspension.suspend(forAppOf: target.window)
+        let window = target.window
+        let glide = WindowGlide(from: start, to: frame, ownWindow: target.key.processID == getpid(),
+                                write: { [weak self] next, previous in
+            // Position first: macOS cuts a size that would leave the display,
+            // and what overhangs its edge for an instant is not seen.
+            if next.origin != previous.origin { _ = self?.setPosition(next.origin, on: window) }
+            if next.size != previous.size { _ = self?.setSize(next.size, on: window) }
+        }, completion: { _ = arrive() })
+        glides[windowID] = glide
+        glide.begin(on: screen)
+        return .success(restored: restoring)
     }
 
     /// Applies a pointer-selected snap target to one exact external window.
@@ -512,8 +550,12 @@ final class WindowLayoutService: ObservableObject {
             // thread (and every event tap) for the default timeout.
             AXUIElementSetMessagingTimeout(axApp, 0.35)
             func candidate(_ window: AXUIElement) -> WindowLayoutTarget? {
-                target(from: window, app: app, onScreenWindowIDs: onScreenWindowIDs,
-                       capability: action.targetCapability)
+                guard let found = target(from: window, app: app, onScreenWindowIDs: onScreenWindowIDs,
+                                         capability: action.targetCapability) else { return nil }
+                // A window still gliding counts as already there, so what is
+                // remembered for it is never a frame halfway.
+                guard let glide = glides[found.key.windowID] else { return found }
+                return WindowLayoutTarget(window: found.window, key: found.key, frame: glide.destination)
             }
             do {
                 for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
@@ -652,13 +694,14 @@ final class WindowLayoutService: ObservableObject {
                           action: WindowLayoutAction,
                           on window: AXUIElement,
                           windowKey: WindowLayoutWindowKey,
+                          original beforeGlide: WindowLayoutFrame? = nil,
                           cyclePress: WindowLayoutAction? = nil) -> Bool {
         let windowID = windowKey.windowID
         cancelSettle(for: windowID)
         assistiveModeSuspensions.removeValue(forKey: windowID)?.resume()
         assistiveModeSuspensions[windowID] = EnhancedUserInterfaceSuspension.suspend(forAppOf: window)
 
-        let original = self.frame(of: window)
+        let original = beforeGlide ?? self.frame(of: window)
         settledFrames.removeValue(forKey: windowKey)
         if attempt(frame, targetRect: targetRect, visibleFrame: screenVisibleFrame, action: action, on: window) {
             assistiveModeSuspensions.removeValue(forKey: windowID)?.resume()
@@ -828,6 +871,7 @@ final class WindowLayoutService: ObservableObject {
 
     private func cancelSettle(for windowID: CGWindowID) {
         settleTimers.removeValue(forKey: windowID)?.invalidate()
+        glides.removeValue(forKey: windowID)?.cancel()
     }
 
     private func attempt(_ frame: WindowLayoutFrame,

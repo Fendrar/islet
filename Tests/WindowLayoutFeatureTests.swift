@@ -1127,6 +1127,22 @@ enum WindowLayoutFeatureTests {
                                                              movingForward: true) == 1,
                "window layout orders stacked displays by their vertical origin")
         let builtIn = CGRect(x: 0, y: 0, width: 1710, height: 1073)
+        let glideStart = WindowLayoutFrame(origin: CGPoint(x: 0, y: 34), size: CGSize(width: 1710, height: 1073))
+        let glideEnd = WindowLayoutFrame(origin: CGPoint(x: 215, y: 34), size: CGSize(width: 1495, height: 1073))
+        let glideSteps = (0...64).map { step -> WindowLayoutFrame in
+            let elapsed = WindowGlidePath.duration * Double(step) / 64
+            return WindowGlidePath.frame(from: glideStart, to: glideEnd, progress: WindowGlidePath.progress(at: elapsed))
+        }
+        suite.expect(glideSteps.first == glideStart && glideSteps.last == glideEnd
+                        && WindowGlidePath.progress(at: 9) == 1 && WindowGlidePath.progress(at: -1) == 0,
+                     "a glide leaves from the window's frame and ends exactly on the new one")
+        suite.expect(glideSteps.allSatisfy { $0.origin.x + $0.size.width == 1710 && $0.origin.y == 34 && $0.size.height == 1073 },
+                     "edges both frames share stay still through a glide")
+        suite.expect(zip(glideSteps, glideSteps.dropFirst()).allSatisfy { $0.origin.x <= $1.origin.x },
+                     "a glide never turns back")
+        suite.expect(WindowGlidePath.progress(at: WindowGlidePath.duration * 0.02) < 0.01
+                        && WindowGlidePath.progress(at: WindowGlidePath.duration * 0.9) > 0.99,
+                     "a glide leaves from rest and brakes into place")
         suite.expect(WindowSideSpaceSupport.rect(in: builtIn, leading: WindowSideSpaceSupport.defaultLeading)
                 == CGRect(x: 215, y: 0, width: 1495, height: 1073),
                "the personal window button leaves 215 points at the left and reaches the right edge")

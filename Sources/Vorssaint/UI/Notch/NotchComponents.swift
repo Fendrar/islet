@@ -217,9 +217,13 @@ struct NotchControlRow<Content: View>: View {
                                 ForEach(subviews[run.range]) { $0 }
                             }
                             .padding(NotchGlassRuns.inset)
+                            .background { NotchDropSurface(shape: Capsule()) }
                             .glassEffect(.regular, in: Capsule())
                         } else if run.buttons {
-                            ForEach(subviews[run.range]) { $0.glassEffect(.regular.interactive(), in: Circle()) }
+                            ForEach(subviews[run.range]) {
+                                $0.background { NotchDropSurface(shape: Circle()) }
+                                    .glassEffect(.regular.interactive(), in: Circle())
+                            }
                         } else {
                             ForEach(subviews[run.range]) { $0 }
                         }
@@ -322,6 +326,7 @@ struct NotchGlassPlate<Plain: View>: ViewModifier {
 #if compiler(>=6.2)
         if #available(macOS 26, *), glass {
             content
+                .background { NotchDropSurface(shape: Circle()) }
                 .glassEffect(.regular.tint(tint ?? (selected ? .white.opacity(0.28) : nil)).interactive(), in: Circle())
                 .contentShape(Circle())
         } else {
@@ -686,46 +691,6 @@ struct NotchBandRow<Leading: View, Trailing: View>: View {
     }
 }
 
-/// The personal island's glass catches the light as the new Siri's orb does:
-/// clear glass that bends what lies behind at its edge, a bright rim along
-/// its lower lip fading out toward the camera, and a soft sheen above it.
-private struct NotchGlassRim: View {
-    let contour: Path
-    let openness: Double
-
-    var body: some View {
-        let box = contour.boundingRect
-        if !box.isNull, box.width > 0, box.height > 24, openness > 0 {
-            let local = contour.offsetBy(dx: -box.minX, dy: -box.minY)
-            ZStack(alignment: .topLeading) {
-                ZStack {
-                    // Centred on the outline and masked to it: the inner half
-                    // shows, a point wide, brightest at the lip.
-                    local.stroke(LinearGradient(stops: [
-                        .init(color: .white.opacity(0), location: 0),
-                        .init(color: .white.opacity(0.06), location: 0.5),
-                        .init(color: .white.opacity(0.22), location: 0.85),
-                        .init(color: .white.opacity(0.5), location: 1),
-                    ], startPoint: .top, endPoint: .bottom), lineWidth: 2)
-                    // The light the lip gathers, low and wide like a horizon.
-                    EllipticalGradient(colors: [.white.opacity(0.11), .white.opacity(0)],
-                                       center: UnitPoint(x: 0.5, y: 1), startRadiusFraction: 0,
-                                       endRadiusFraction: 0.5)
-                        .frame(height: min(44, box.height * 0.22))
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .blendMode(.plusLighter)
-                }
-                .frame(width: box.width, height: box.height)
-                .mask(local)
-                .padding(EdgeInsets(top: box.minY, leading: box.minX, bottom: 0, trailing: 0))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .opacity(openness)
-            .allowsHitTesting(false)
-        }
-    }
-}
-
 /// The native host publishes the same path used by its animated mask. Keeping
 /// this in canvas coordinates avoids scaling the glass's corners independently.
 final class NotchBackdropPresentation: ObservableObject {
@@ -840,20 +805,33 @@ struct NotchSurfaceBackground: View {
 #if compiler(>=6.2)
             if #available(macOS 26, *), showsGlass, presentation.restingBlack < 1 {
                 let shape = NotchBackdropShape(contour: presentation.contour)
-                // The personal island frosts what lies behind it: clear glass
-                // let a page's text run sharp through its tiles and labels.
-                Color.clear
-                    .glassEffect(NotchHomeSupport.isEnabled ? .regular : .clear, in: shape)
+                Group {
+                    if NotchHomeSupport.isEnabled, NotchLens.isAvailable {
+                        NotchLens(contour: presentation.contour, blur: NotchDropGlass.blur(clarity: clarity))
+                    } else {
+                        // Without the lens the personal island frosts what
+                        // lies behind it: clear glass let a page's text run
+                        // sharp through its tiles and labels.
+                        Color.clear
+                            .glassEffect(NotchHomeSupport.isEnabled ? .regular : .clear, in: shape)
+                    }
+                }
                     .environment(\.appearsActive, true)
                     .materialActiveAppearance(.active)
                     .overlay {
-                        LinearGradient(stops: Self.shade(openness: presentation.openness, contrast: contrast,
-                                                         personal: NotchHomeSupport.isEnabled, clarity: clarity,
-                                                         strip: presentation.stripShare),
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: presentation.contourBottom)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .mask(shape)
+                        let stops = Self.shade(openness: presentation.openness, contrast: contrast,
+                                               personal: NotchHomeSupport.isEnabled, clarity: clarity,
+                                               strip: presentation.stripShare)
+                        if NotchHomeSupport.isEnabled {
+                            NotchDropShade(contour: presentation.contour, stops: stops,
+                                           height: presentation.contourBottom, strip: presentation.stripShare,
+                                           openness: presentation.openness)
+                        } else {
+                            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+                                .frame(height: presentation.contourBottom)
+                                .frame(maxHeight: .infinity, alignment: .top)
+                                .mask(shape)
+                        }
                     }
                 if NotchHomeSupport.isEnabled {
                     NotchGlassRim(contour: presentation.contour, openness: presentation.openness)
@@ -877,9 +855,9 @@ struct NotchSurfaceBackground: View {
         if personal {
             // The personal island stays black only as far down as the camera's
             // row, where it meets the housing, then opens within a short
-            // stretch to an even tint over the frosted glass, as clear as
+            // stretch to an even tint over the glass, as clear as
             // Settings asks; Increase Contrast keeps it dark.
-            let tint = contrast == .increased ? 0.85 : 0.8 - 0.55 * min(max(clarity, 0), 1)
+            let tint = contrast == .increased ? 0.85 : NotchDropGlass.tint(clarity: clarity)
             let edge = min(max(strip, 0), 0.6)
             return (0...64).map { index in
                 let t = Double(index) / 64
@@ -1018,14 +996,13 @@ struct NotchControlSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
-            if glassSurface {
-                // A little more defined in the personal build, over the frost.
-                let fill = NotchHomeSupport.isEnabled ? (selected ? 0.15 : 0.08) : (selected ? 0.11 : 0.045)
-                let edge = NotchHomeSupport.isEnabled ? (selected ? 0.22 : 0.1) : (selected ? 0.16 : 0.065)
+            if glassSurface, NotchHomeSupport.isEnabled {
+                content.modifier(NotchDropPlate(shape: shape, selected: selected, interactive: interactive))
+            } else if glassSurface {
                 content
-                    .background(.white.opacity(fill), in: shape)
+                    .background(.white.opacity(selected ? 0.11 : 0.045), in: shape)
                     .overlay {
-                        shape.strokeBorder(.white.opacity(edge), lineWidth: 0.5)
+                        shape.strokeBorder(.white.opacity(selected ? 0.16 : 0.065), lineWidth: 0.5)
                             .allowsHitTesting(false)
                     }
             } else {

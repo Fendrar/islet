@@ -621,6 +621,20 @@ private enum UtilityPanelItem: String, PanelOrderItem, Identifiable {
     }
 }
 
+/// A tile of the island's Utilities grid: one of the panel's tools or, in the
+/// personal build, a button that acts at once.
+private enum UtilityGridTile: Hashable {
+    case tool(UtilityPanelItem)
+    case action(NotchExploreAction)
+
+    var usageID: String {
+        switch self {
+        case .tool(let item): return "utility." + item.rawValue
+        case .action(let action): return "action." + action.rawValue
+        }
+    }
+}
+
 struct UtilitiesSection: View {
     @Environment(\.notchPresentation) private var notchPresentation
     let mediaHost: MediaWorkspaceHost
@@ -659,6 +673,7 @@ struct UtilitiesSection: View {
     @AppStorage(DefaultsKey.clipboardHistoryEnabled) private var clipboardEnabled = false
     @AppStorage(DefaultsKey.panelUtilityOrder) private var utilityOrderRaw = ""
     @ObservedObject private var launch = MenuPanelFocus.shared
+    @ObservedObject private var normalMode = InputDefaultsMode.shared
     @State private var draggingItem: UtilityPanelItem?
     /// The keyboard's tile in the island's grid, and each Return pressed.
     @State private var keyIndex: Int?
@@ -768,17 +783,19 @@ struct UtilitiesSection: View {
     @ViewBuilder private func utilityGrid(_ items: [UtilityPanelItem]) -> some View {
         if notchPresentation {
             // The personal island leads with the tools used most.
-            let list = NotchUsageRanking.sorted(items) { "utility." + $0.rawValue }
+            let list = NotchUsageRanking.sorted(items.map(UtilityGridTile.tool)
+                                                + NotchExploreSupport.actions().map(UtilityGridTile.action),
+                                                id: \.usageID)
             let columns = NotchLayout.utilityColumns(count: list.count)
             let rows = Int((Double(list.count) / Double(columns)).rounded(.up))
             let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: NotchLayout.sectionTileWidth),
                                                                     spacing: NotchLayout.sectionSpacing),
                                                 count: columns),
                                  spacing: NotchLayout.sectionSpacing) {
-                ForEach(Array(list.enumerated()), id: \.element) { index, item in
-                    itemView(item, editing: false)
+                ForEach(Array(list.enumerated()), id: \.element) { index, tile in
+                    gridTile(tile)
                         .environment(\.utilityKeyHighlighted, keyIndex == index)
-                        .environment(\.utilityUsageID, "utility." + item.rawValue)
+                        .environment(\.utilityUsageID, tile.usageID)
                         .environment(\.utilityActivation, activation)
                         .id(index)
                 }
@@ -820,6 +837,18 @@ struct UtilitiesSection: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(items, id: \.self) { item in itemView(item, editing: false) }
             }
+        }
+    }
+
+    @ViewBuilder private func gridTile(_ tile: UtilityGridTile) -> some View {
+        switch tile {
+        case .tool(let item): itemView(item, editing: false)
+        case .action(let action):
+            UtilityActionButton(title: NotchExploreSupport.title(.action(action), language: l10n.language),
+                                caption: NotchExploreSupport.caption(action, language: l10n.language),
+                                systemImage: NotchExploreSupport.symbol(.action(action)),
+                                isOn: action == .normalMode && normalMode.isOn,
+                                action: { NotchService.shared.openExploreExtra(.action(action)) })
         }
     }
 
@@ -2263,6 +2292,8 @@ struct UtilityActionButton: View {
     var showsDragHandle = false
     var visibility: Binding<Bool>? = nil
     var needsAttention = false
+    /// The island's tile for something that stays on, while it is.
+    var isOn = false
     /// The caption reports something happening now or warns about a side
     /// effect (a recording's time, a failed action, the Finder restarting),
     /// so it stays on the row the way a permission note does. Any other
@@ -2426,6 +2457,7 @@ struct UtilityActionButton: View {
         .onHover { hovering = $0 }
         .help(caption)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private var tileRadius: CGFloat { inIsland ? 16 : 14 }
@@ -2435,7 +2467,7 @@ struct UtilityActionButton: View {
     private var islandTile: some View {
         let shape = RoundedRectangle(cornerRadius: tileRadius, style: .continuous)
         return NotchTileFace(symbol: systemImage, tint: tileTint, title: title, detail: caption,
-                             attention: needsAttention)
+                             current: isOn, attention: needsAttention)
             .frame(maxWidth: .infinity)
             .frame(height: NotchLayout.sectionTileHeight)
             .modifier(UtilityTileSurface(inIsland: true, hovering: hovering || keyHighlighted))
@@ -2496,6 +2528,8 @@ struct UtilityActionButton: View {
         case "rectangle.3.group": return .cyan
         case "note.text": return .yellow
         case "command": return .pink
+        case "rectangle.righthalf.inset.filled": return .cyan
+        case "arrow.uturn.backward": return .mint
         default: return .accentColor
         }
     }

@@ -13,7 +13,8 @@ enum NotchExploreExtra: Hashable {
     case settings
 }
 
-/// Personal build: a tile that does one thing at once and opens no page.
+/// Personal build: a tile of the Utilities grid that does one thing at once
+/// and opens no page.
 enum NotchExploreAction: String, CaseIterable {
     case fitWindow, normalMode
 }
@@ -143,6 +144,20 @@ enum NotchExploreSupport {
         }.map { NotchExploreExtra.utility($0.id) }
     }
 
+    /// The Utilities grid's own buttons, after the menu panel's tools.
+    static func actions(in defaults: UserDefaults = .standard) -> [NotchExploreAction] {
+        guard isEnabled else { return [] }
+        return NotchExploreAction.allCases.filter { action in
+            action != .fitWindow || AppFeature.windowMaximizer.isAvailable(in: defaults)
+        }
+    }
+
+    /// What Explore's search reaches inside Utilities, besides its own tiles.
+    static func insideUtilities(in defaults: UserDefaults = .standard) -> [NotchExploreExtra] {
+        let tools = tools(in: defaults)
+        return tools.isEmpty ? [] : tools + actions(in: defaults).map { .action($0) }
+    }
+
     static func extras(in defaults: UserDefaults = .standard) -> [NotchExploreExtra] {
         let tools = tools(in: defaults)
         // One Utilities tile gathers every tool, so Explore stays short; it
@@ -150,9 +165,8 @@ enum NotchExploreSupport {
         let folder: [NotchExploreExtra] = tools.isEmpty ? [] : [.panel(.utilities)]
         let sections = [PanelSectionID.toggles, .keepAwake, .wallpaper]
             .filter(PanelLayout.isVisibleInPanel).map { NotchExploreExtra.panel($0) }
-        let actions = NotchExploreAction.allCases.filter { action in
-            action != .fitWindow || AppFeature.windowMaximizer.isAvailable(in: defaults)
-        }.map { NotchExploreExtra.action($0) }
+        // With no tool installed there is no Utilities page to hold them.
+        let actions = tools.isEmpty ? actions(in: defaults).map { NotchExploreExtra.action($0) } : []
         return folder + sections + actions + [.settings]
     }
 
@@ -169,6 +183,14 @@ enum NotchExploreSupport {
         case .action(.fitWindow): return WindowSideSpaceStrings.localized(language).title
         case .action(.normalMode): return InputDefaultsStrings.localized(language).title
         case .settings: return s.menuSettings
+        }
+    }
+
+    /// What a button of the Utilities grid does, in a line.
+    static func caption(_ action: NotchExploreAction, language: AppLanguage) -> String {
+        switch action {
+        case .fitWindow: return WindowSideSpaceStrings.localized(language).tile
+        case .normalMode: return InputDefaultsStrings.localized(language).tile
         }
     }
 

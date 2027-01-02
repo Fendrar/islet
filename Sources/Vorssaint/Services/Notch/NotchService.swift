@@ -2075,7 +2075,7 @@ final class NotchService: ObservableObject {
             : Self.explorePanelSections.filter(PanelLayout.isVisibleInPanel).map { .panel($0) }
         guard !query.isEmpty else { return all }
         // While searching, the tools inside Utilities answer by name too.
-        let searched = NotchExploreSupport.isEnabled ? all + NotchExploreSupport.tools() : all
+        let searched = NotchExploreSupport.isEnabled ? all + NotchExploreSupport.insideUtilities() : all
         return searched.filter { NotchExploreSupport.title($0, language: L10n.shared.language).lowercased().contains(query) }
     }
 

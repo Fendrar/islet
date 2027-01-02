@@ -341,6 +341,7 @@ enum WindowEdgeSnapRuntimeTests {
         var settledFrames: [WindowLayoutWindowKey: WindowLayoutSettledFrame] = [:]
         var assistiveModeSuspensions: [CGWindowID: EnhancedUserInterfaceSuspension] = [:]
         var settleTimers: [CGWindowID: SettleTimer] = [:]
+        var glides: [CGWindowID: WindowGlide] = [:]
 
         func syncWithPreferences() {}
         func edgeSnapQuartzScreenFrames() -> [CGRect] { [CGRect(x: 0, y: 0, width: 1440, height: 900)] }
