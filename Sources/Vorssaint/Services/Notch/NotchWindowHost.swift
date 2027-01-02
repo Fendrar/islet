@@ -992,18 +992,33 @@ private final class NotchFrameProbe {
     /// systems had Dock's overview window at layer 18. This is only a reason
     /// to run the frame probe, never a visibility decision by itself, and the
     /// size check leaves Stage Manager's strip out.
+    ///
+    /// It is asked several times a second all day, and describing every window
+    /// costs six times what listing their numbers does. An overview arrives
+    /// with a window of its own, so while the list stays as it was when a
+    /// description ruled one out, that answer stands.
     static func overviewIsVisible(on screen: CGRect) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        let listed = NotchWindowNumbers.onScreen()
+        if ruledOut.stands(for: listed, at: now) { return false }
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
                 as? [[String: Any]] else { return false }
-        return windows.contains { window in
+        var candidates = false
+        let visible = windows.contains { window in
             let owner = window[kCGWindowOwnerName as String] as? String
             let layer = window[kCGWindowLayer as String] as? Int
             if owner == "Dock" { return layer == 18 }
-            guard owner == "WindowManager", layer == 19,
-                  let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+            guard owner == "WindowManager", layer == 19 else { return false }
+            candidates = true
+            guard let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
             return (bounds["Width"] ?? 0) >= screen.width - 1 && (bounds["Height"] ?? 0) >= screen.height - 1
         }
+        // Stage Manager's strip could grow into an overview under the same number.
+        ruledOut = visible || candidates ? .none : NotchOverviewRuling(windows: listed, at: now)
+        return visible
     }
+
+    private static var ruledOut = NotchOverviewRuling.none
 
     /// Keeps the probe on the island's display, below its menu bar so the
     /// space measurements never count it, at the island's own level.

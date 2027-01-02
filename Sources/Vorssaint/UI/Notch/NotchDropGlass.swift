@@ -135,9 +135,8 @@ struct NotchDropShade: View {
             let lip = NotchDropGlass.lip
             LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
                 .overlay {
-                    local.stroke(LinearGradient(stops: NotchDropGlass.lipStops(
-                        strip: strip, clearing: NotchDropGlass.lipClearing(contrast: contrast) * openness),
-                                                startPoint: .top, endPoint: .bottom), lineWidth: lip * 1.5)
+                    NotchOutlineLight(outline: local, height: height, lineWidth: lip * 1.5, stops: NotchDropGlass.lipStops(
+                        strip: strip, clearing: NotchDropGlass.lipClearing(contrast: contrast) * openness))
                         .blur(radius: lip * 0.3)
                         .blendMode(.destinationOut)
                 }
@@ -147,6 +146,28 @@ struct NotchDropShade: View {
                 .padding(.leading, box.minX)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+}
+
+/// Light of a changing strength along an outline, from the island's top to
+/// its lower edge. Stroking the outline with a gradient gives the same picture,
+/// but SwiftUI then paints every pixel of it on the CPU, again on each frame
+/// of a resize: most of what opening the island cost. A plain gradient cut to
+/// the stroke is left to the graphics processor.
+struct NotchOutlineLight: View {
+    let outline: Path
+    let height: CGFloat
+    let lineWidth: CGFloat
+    let stops: [Gradient.Stop]
+
+    var body: some View {
+        // The outer half of the stroke lies beyond the outline's own frame,
+        // and whole points keep the gradient's own frame on the pixels.
+        let reach = (lineWidth / 2).rounded(.up)
+        let end = reach / (height + reach * 2)
+        LinearGradient(stops: stops, startPoint: UnitPoint(x: 0.5, y: end), endPoint: UnitPoint(x: 0.5, y: 1 - end))
+            .mask(outline.offsetBy(dx: reach, dy: reach).stroke(.black, lineWidth: lineWidth))
+            .padding(-reach)
     }
 }
 
@@ -163,20 +184,20 @@ struct NotchGlassRim: View {
             let lip = NotchDropGlass.lip
             ZStack(alignment: .topLeading) {
                 ZStack {
-                    local.stroke(LinearGradient(stops: [
+                    NotchOutlineLight(outline: local, height: box.height, lineWidth: lip, stops: [
                         .init(color: .white.opacity(0), location: 0.3),
                         .init(color: .white.opacity(0.12), location: 1),
-                    ], startPoint: .top, endPoint: .bottom), lineWidth: lip)
+                    ])
                         .blur(radius: lip * 0.35)
                         .blendMode(.plusLighter)
                     // Centred on the outline and masked to it: the inner half
                     // shows, a point wide, brightest at the lip.
-                    local.stroke(LinearGradient(stops: [
+                    NotchOutlineLight(outline: local, height: box.height, lineWidth: 2.2, stops: [
                         .init(color: .white.opacity(0), location: 0.08),
                         .init(color: .white.opacity(0.24), location: 0.5),
                         .init(color: .white.opacity(0.48), location: 0.85),
                         .init(color: .white.opacity(0.9), location: 1),
-                    ], startPoint: .top, endPoint: .bottom), lineWidth: 2.2)
+                    ])
                 }
                 .frame(width: box.width, height: box.height)
                 .mask(local)

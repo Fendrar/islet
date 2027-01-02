@@ -182,6 +182,16 @@ enum ShelfFeatureTests {
             "/Applications/Tool.app"), isPackage: packages),
                "ordinary files and whole packages may still be moved")
 
+        // A drag asks who owns its window on every movement.
+        var dragWindow = ShelfDockWindow(), asked: [Int] = []
+        let dock = (0..<50).map { _ in dragWindow.isDock(7) { asked.append($0); return true } }
+        suite.expect(dock.allSatisfy { $0 } && asked == [7], "a drag asks once who owns the window under it")
+        suite.expect(!dragWindow.isDock(8) { asked.append($0); return false }
+                        && !dragWindow.isDock(8) { asked.append($0); return true } && asked == [7, 8],
+                     "another window under the drag is asked about, once too")
+        suite.expect(!dragWindow.isDock(9) { asked.append($0); return nil }
+                        && dragWindow.isDock(9) { asked.append($0); return true } && asked == [7, 8, 9, 9],
+                     "a window that could not be described is asked about again")
         suite.expect(!ShelfInteractionSupport.isContentDrag(
             gestureChangeCount: 5, restingChangeCount: 5, changeCount: 5, beganInDock: false,
             hasDroppableContent: { true }),

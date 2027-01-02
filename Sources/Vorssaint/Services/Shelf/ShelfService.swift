@@ -240,6 +240,7 @@ final class ShelfService: ObservableObject {
     /// as a content drag (issue #240).
     private var dragGesture = ShelfDragGesture.idle
     private var dragBeganInDock = false
+    private var dragWindow = ShelfDockWindow()
     private var dragSourceBundleIdentifier: String?
     private var activeInternalDragIDs: [UUID] = []
     private var internalDragHoldsPackageContent = false
@@ -607,6 +608,7 @@ final class ShelfService: ObservableObject {
     /// server consumed the down (window moves on macOS 27).
     private func beginDragGesture(with event: NSEvent) {
         dragGesture = .tracking
+        dragWindow = ShelfDockWindow()
         dragBaselineChangeCount = NSPasteboard(name: .drag).changeCount
         dragBeganInDock = eventBelongsToDock(event)
         dragSourceBundleIdentifier = sourceBundleIdentifier(for: event)
@@ -642,9 +644,13 @@ final class ShelfService: ObservableObject {
         }
 
         guard event.windowNumber > 0 else { return false }
+        return dragWindow.isDock(event.windowNumber, ask: windowBelongsToDock)
+    }
+
+    private func windowBelongsToDock(_ window: Int) -> Bool? {
         guard let infos = CGWindowListCopyWindowInfo(.optionIncludingWindow,
-                                                     CGWindowID(event.windowNumber)) as? [[String: Any]],
-              let info = infos.first else { return false }
+                                                     CGWindowID(window)) as? [[String: Any]],
+              let info = infos.first else { return nil }
         if let pidNumber = info[kCGWindowOwnerPID as String] as? NSNumber,
            isDockProcess(pid_t(pidNumber.int32Value)) {
             return true

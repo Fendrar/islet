@@ -227,6 +227,23 @@ enum ShelfTileClickAction: Equatable {
     case ignore
 }
 
+/// Whether the window under a drag is the Dock's. Every movement of the mouse
+/// asks, often a hundred times a second, and the window server took most of
+/// the drag's time to answer, though a window never changes hands: each window
+/// is asked about once in a gesture.
+struct ShelfDockWindow {
+    private var known: (window: Int, isDock: Bool)?
+
+    /// `ask` answers nil for a window it cannot describe, which is not
+    /// remembered, so the next movement asks again.
+    mutating func isDock(_ window: Int, ask: (Int) -> Bool?) -> Bool {
+        if let known, known.window == window { return known.isDock }
+        guard let answer = ask(window) else { return false }
+        known = (window, answer)
+        return answer
+    }
+}
+
 enum ShelfInteractionSupport {
     static let fileClickModifiers: NSEvent.ModifierFlags = [.shift, .control, .command, .option, .function]
 

@@ -111,6 +111,25 @@ enum NotchMissionControlPollingTests {
         suite.expect(host.missionControlTimer == nil && !restoredTimer.isValid,
                      "an ordinary hidden island stops polling completely")
         fileDropHold(suite)
+        overviewRuling(suite)
+    }
+
+    /// Describing every window is the slow part of the check, so an answer
+    /// stands while the windows do, and never for long.
+    private static func overviewRuling(_ suite: TestSuite) {
+        let ruling = NotchOverviewRuling(windows: [7, 3, 9], at: 100)
+        suite.expect(ruling.stands(for: [7, 3, 9], at: 100) && ruling.stands(for: [7, 3, 9], at: 101.9),
+                     "the same windows still show no overview")
+        suite.expect(!ruling.stands(for: [12, 7, 3, 9], at: 100.1) && !ruling.stands(for: [7, 9], at: 100.1)
+                        && !ruling.stands(for: [3, 7, 9], at: 100.1),
+                     "a window that arrives, leaves or moves in front asks for a description")
+        suite.expect(!ruling.stands(for: [7, 3, 9], at: 100 + NotchOverviewRuling.lifetime)
+                        && !ruling.stands(for: [7, 3, 9], at: 99),
+                     "the windows are described again after a while, and when the clock went back")
+        suite.expect(!NotchOverviewRuling(windows: [], at: 100).stands(for: [], at: 100)
+                        && !NotchOverviewRuling.none.stands(for: [], at: 100)
+                        && !NotchOverviewRuling.none.stands(for: [7], at: 100),
+                     "without a list of windows nothing is ruled out")
     }
 
     /// Pushing a dragged file against the top of the screen opens Mission

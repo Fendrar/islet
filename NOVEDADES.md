@@ -9,6 +9,7 @@ Hasta 2026.12.10 la app se compilaba como «Vorssaint Personal»; desde 2026.12.
 ### Cambios
 - Liquid Glass más líquido: la isla deja ver lo que hay detrás y lo dobla en el borde, como una gota. La luz recorre tarjetas y botones, y un brillo sigue al puntero. La claridad se ajusta en Ajustes.
 - Ajustar ventana desliza la ventana hasta su sitio en vez de saltar. Con Reducir movimiento se coloca de golpe.
+- Abrir la isla gasta menos de la mitad de procesador. En reposo y al arrastrar con el mouse, Islet también trabaja menos.
 - Modo normal y Ajustar ventana pasan de Explorar a Utilidades; el buscador de Explorar los sigue encontrando.
 - El interruptor de AirDrop en Ajustes › Energía ya no lo apaga: tras 15 minutos abierto a todos sin recibir nada, lo devuelve a Solo contactos, así que tu iPhone sigue encontrando el Mac. Lo avisa en la isla.
 - Trae Vorssaint 3.4.7 (ver [CHANGELOG.md](CHANGELOG.md)).
